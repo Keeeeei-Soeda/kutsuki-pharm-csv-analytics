@@ -164,10 +164,14 @@ export function monthlyAverage(total, filters) {
   return total / n;
 }
 
-export function recentMean(data, filters, recentMonths) {
-  const months = monthsBetween(filters.from, filters.to);
-  const last = months.slice(-Math.max(1, recentMonths || 3));
-  if (!last.length) return { mean: 0, suppressed: false };
+export function recentMean(data, filters, recentMonths, dims) {
+  // P0-3: 選択期間の終了月（to）からさかのぼる。from には縛られない
+  const n = Math.max(1, recentMonths || 3);
+  const { min, max } = periodBounds(dims || data?.dims || {});
+  const end = filters.to || max;
+  const all = monthsBetween(min || "2000-01", end);
+  const last = all.slice(-n);
+  if (!last.length) return { mean: 0, suppressed: false, months: [] };
   const f = { ...filters, from: last[0], to: last[last.length - 1] };
   const { sum, suppressed } = prescriptionTotal(data, f);
   return { mean: sum / last.length, suppressed, months: last };
@@ -280,7 +284,7 @@ export function kpis(data, filters, assumptions, dims) {
   const a = prescriptionTotal(data, filters);
   const months = monthsBetween(filters.from, filters.to);
   const mean = months.length ? a.sum / months.length : 0;
-  const recent = recentMean(data, filters, assumptions.recentMonths);
+  const recent = recentMean(data, filters, assumptions.recentMonths, dims);
   const first = firstShare(data, filters);
   const ret = retentionRate(data.retention, filters, dims);
   const rank = clinicRanking(data, filters);
@@ -305,6 +309,7 @@ export function kpis(data, filters, assumptions, dims) {
     mean,
     months: months.length,
     recentMean: recent.mean,
+    recentMonthsList: recent.months || [],
     gap,
     firstShare: first.share,
     retention: ret.rate,
@@ -315,17 +320,22 @@ export function kpis(data, filters, assumptions, dims) {
   };
 }
 
-export function rankedList(map, order) {
+export function rankedList(map, order, { excludeOther = false } = {}) {
   const rows = [];
   if (order) {
     for (const key of order) {
+      if (excludeOther && key === "OTHER") continue;
       if (map.has(key)) rows.push({ key, n: map.get(key) });
     }
     for (const [key, n] of map.entries()) {
+      if (excludeOther && key === "OTHER") continue;
       if (!order.includes(key)) rows.push({ key, n });
     }
   } else {
-    for (const [key, n] of map.entries()) rows.push({ key, n });
+    for (const [key, n] of map.entries()) {
+      if (excludeOther && key === "OTHER") continue;
+      rows.push({ key, n });
+    }
   }
   rows.sort((a, b) => b.n - a.n);
   return rows;

@@ -1326,6 +1326,12 @@ details.expert h3 { margin-top: 24px; }
   line-height: 1.6;
 }
 .todo-item input { margin-top: 5px; }
+.todo-item a.todo-more,
+a.todo-more {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.toolbar-row { align-items: flex-start; }
 
 /* 期間バー（U-1） */
 .period-bar {
@@ -1538,7 +1544,7 @@ details.expert h3 { margin-top: 24px; }
       <div class="exec-grid">
         <div class="exec-block"><h3>いまの状況</h3><ul><li>処方箋 <strong>1,768枚/月</strong>（2026年5〜7月の平均）｜目標 3,000枚/月まで あと<strong>1,232枚</strong></li><li>はせがわ・平山の2院で <strong>67%</strong>（1,185枚）、それ以外 <strong>33%</strong>（583枚）</li><li>初めて来た人のうち、3か月以内にまた来る人は<strong>41%</strong>（初回の人数は各ページに記載）</li></ul></div>
         <div class="exec-block"><h3>判断</h3><ol><li>注意：2院に頼りすぎ。はせがわが1割減ると店全体で約69枚/月減る</li><li>良い：近所（1km以内）には強い（患者の52%）</li><li>チャンス：耳鼻科・皮膚科で来た人は、内科の処方箋をうちに持ってきていない（11%）</li></ol></div>
-        <div class="exec-block exec-action"><h3>今月やること</h3><div class='todo-list'><label class="todo-item"><input type="checkbox" data-todo="0"/> 藤井クリニック、医療法人創康会岸本クリニック、医療法人 恵仁会　田中病院へ挨拶 <a href="phase1_flow.html#targets">くわしく</a></label><label class="todo-item"><input type="checkbox" data-todo="1"/> 吹田市千里丘西・西駅前町に各2,000枚、QRコード付きチラシ <a href="phase2_catchment.html#targets">くわしく</a></label><label class="todo-item"><input type="checkbox" data-todo="2"/> 平山皮フ科・かしまクリニック経由の初回患者に次回案内カード <a href="phase4_retention.html#clinics">くわしく</a></label><label class="todo-item"><input type="checkbox" data-todo="3"/> 施策の日付・枚数を記録表に書く <a href="phase5_causal.html#record">くわしく</a></label></div><p class="caption">来月、ここを見る：それ以外の医院 582→620枚/月</p></div>
+        <div class="exec-block exec-action"><h3>今月やること</h3><div class='todo-list'><label class="todo-item"><input type="checkbox" data-todo="0"/> 藤井クリニック、医療法人創康会岸本クリニック、医療法人 恵仁会　田中病院へ挨拶 <a class="todo-more" href="phase1_flow.html#targets">くわしく</a></label><label class="todo-item"><input type="checkbox" data-todo="1"/> 吹田市千里丘西・西駅前町に各2,000枚、QRコード付きチラシ <a class="todo-more" href="phase2_catchment.html#targets">くわしく</a></label><label class="todo-item"><input type="checkbox" data-todo="2"/> 平山皮フ科・かしまクリニック経由の初回患者に次回案内カード <a class="todo-more" href="phase4_retention.html#clinics">くわしく</a></label><label class="todo-item"><input type="checkbox" data-todo="3"/> 施策の日付・枚数を記録表に書く <a class="todo-more" href="phase5_causal.html#record">くわしく</a></label></div><p class="caption">来月、ここを見る：それ以外の医院 582→620枚/月</p></div>
       </div>
       <p class="print-actions"><button type="button" class="btn" data-print="1">今月のやることリストを印刷</button></p>
     </section>

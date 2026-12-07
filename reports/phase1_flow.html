@@ -1483,6 +1483,12 @@ details.expert h3 { margin-top: 24px; }
   line-height: 1.6;
 }
 .todo-item input { margin-top: 5px; }
+.todo-item a.todo-more,
+a.todo-more {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.toolbar-row { align-items: flex-start; }
 
 /* 期間バー（U-1） */
 .period-bar {
@@ -1601,7 +1607,7 @@ details.expert h3 { margin-top: 24px; }
 </style>
 <link rel="stylesheet" data-shell="fonts" href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&display=swap">
 </head>
-<body>
+<body data-period="linked">
 <a class="skip-link" href="#main">本文へスキップ</a>
 
 <div class="topbar">
@@ -1682,11 +1688,11 @@ details.expert h3 { margin-top: 24px; }
 </nav>
 
 
-  <header class="hero">
+<header class="hero">
     <div class="eyebrow">Kutsuki DataBank / Phase 1</div>
     <h1>処方箋はどこから来ているか</h1>
     <p>どのクリニックからの処方箋が多く、どれくらい偏っているかを見ます。</p>
-    <div class="meta"><span class="chip">くつき薬局南茨木店</span><span class="chip">受診 2024-09-02 〜 2026-07-31</span><span class="chip">データ：2026-07-31まで</span></div>
+    <div class="meta"><span class="chip">くつき薬局南茨木店</span><span class="chip">表示期間に連動</span><span class="chip">データ：2026-07-31まで</span></div>
   </header>
   <details class="takeaway" aria-label="このページのまとめ"><summary class="tk-summary"><span class="tk-summary-label">結果を見る</span><span class="tk-tone-chip tone-bad">危ない</span></summary><div class="tk-body"><dl><div class="tk-row"><dt>わかったこと</dt><dd>処方箋の67%は、はせがわ耳鼻科と平山皮フ科の2院から来ている。</dd></div><div class="tk-row tone-bad"><dt>判断</dt><dd>危ない。どちらかが1割減ると、店全体の処方箋が約4%減る。</dd></div><div class="tk-row tk-action"><dt>今月やること</dt><dd>内科で処方箋が多い3院へ挨拶に行く。<br>藤井クリニック（49枚/月・44m）、医療法人創康会岸本クリニック（40枚/月・77m）、医療法人 恵仁会　田中病院（34枚/月・210m）</dd></div><div class="tk-row"><dt>効いたかの見方</dt><dd>来月の「それ以外の医院」が 582枚 → 620枚以上。3院それぞれの月の枚数が増えているか。</dd></div><div class="tk-row tk-link"><dt>くわしくは</dt><dd><a href="#targets">根拠の表・図</a></dd></div></dl></div></details>
   <div class="grid"><div class="card span-3 kpi tone-bad"><div class="label">医療法人はせがわ耳鼻咽喉科</div><div class="value">687枚/月</div><div class="sub">39%</div><div class="compare">2026年5〜7月の平均</div></div><div class="card span-3 kpi tone-bad"><div class="label">平山皮フ科クリニック</div><div class="value">499枚/月</div><div class="sub">28%</div><div class="compare">2026年5〜7月の平均</div></div><div class="card span-3 kpi tone-neutral"><div class="label">それ以外の医院</div><div class="value">583枚/月</div><div class="sub">33%</div><div class="compare">428院、1院あたり平均 1.4枚/月</div></div><div class="card span-3 kpi tone-neutral"><div class="label">内科からの処方箋</div><div class="value">451枚/月</div><div class="sub">26%</div><div class="compare">長く通う患者の入口</div></div></div>

@@ -93,7 +93,15 @@ function renderKpis() {
     {
       label: "現状（直近の平均）",
       value: `${fmt(k.recentMean, 0)}枚/月`,
-      sub: `直近${a.recentMonths}か月`,
+      sub: (() => {
+        const recent = k.recentMonthsList || [];
+        if (recent.length >= 2) {
+          const a0 = recent[0];
+          const a1 = recent[recent.length - 1];
+          return `直近${recent.length}か月（${Number(a0.slice(0, 4))}年${Number(a0.slice(5, 7))}月〜${Number(a1.slice(0, 4))}年${Number(a1.slice(5, 7))}月）`;
+        }
+        return `直近${a.recentMonths}か月`;
+      })(),
       compare: `目標まで ${k.gap > 0 ? "あと" : ""}${fmt(Math.abs(k.gap), 0)}枚`,
       tone: k.gap > 0 ? "bad" : "good",
     },
@@ -107,7 +115,23 @@ function renderKpis() {
     {
       label: "90日再来率",
       value: pct(k.retention),
-      sub: k.ignoredClinicForRetention ? "クリニック条件は再来率に含めていません" : "初回から90日以内にもう一度来た人",
+      sub: (() => {
+        if (k.retention == null) {
+          const to = f.to || "";
+          const y = Number(to.slice(0, 4));
+          const m = Number(to.slice(5, 7));
+          let ey = y;
+          let em = m - 2;
+          while (em <= 0) {
+            em += 12;
+            ey -= 1;
+          }
+          return `初回から90日たっていない期間です（計算できるのは${ey}年${em}月の初回まで）`;
+        }
+        return k.ignoredClinicForRetention
+          ? "クリニック条件は再来率に含めていません"
+          : "初回から90日以内にもう一度来た人";
+      })(),
       compare: "",
       tone: "neutral",
     },
@@ -237,8 +261,9 @@ function renderRank() {
   const f = getFilters();
   const { map, suppressed } = clinicRanking(DATA, f);
   const total = [...map.values()].reduce((x, y) => x + y, 0);
+  const otherN = map.get("OTHER") || 0;
   const narrow = isNarrow(canvas);
-  const rows = rankedList(map, DATA.dims.clinic_order).slice(0, RANK_N).reverse();
+  const rows = rankedList(map, DATA.dims.clinic_order, { excludeOther: true }).slice(0, RANK_N).reverse();
   const names = rows.map((r) => DATA.dims.clinics?.[r.key]?.name || r.key);
   const chart = renderChart(canvas, {
     grid: { left: 8, right: narrow ? 84 : 110, top: 16, bottom: 8, containLabel: true },
@@ -278,7 +303,16 @@ function renderRank() {
     });
   }
   const cap = document.getElementById("clinic-note");
-  if (cap) cap.textContent = note(suppressed) || "上位10件を表示。全件は下の明細で確認できます。";
+  if (cap) {
+    const otherNote =
+      otherN > 0
+        ? `その他 ${fmt(otherN)}枚（${total ? Math.round((otherN / total) * 100) : 0}%）は表示していません。`
+        : "";
+    cap.textContent =
+      [note(suppressed), "実在のクリニック上位10院を表示。", otherNote, "全件は下の明細で確認できます。"]
+        .filter(Boolean)
+        .join(" ");
+  }
 }
 
 function renderDepts() {
@@ -295,7 +329,7 @@ function renderDepts() {
     series: [
       {
         type: "bar",
-        data: rows.map((r) => ({ value: r.n, dept: r.key, itemStyle: { color: themeColors().accent } })),
+        data: rows.map((r) => ({ value: r.n, dept: r.key, itemStyle: { color: themeColors().gate } })),
         label: { show: true, position: "right", formatter: (p) => fmt(p.value) },
       },
     ],
@@ -353,7 +387,23 @@ function renderDistance() {
     },
   });
   const cap = document.getElementById("dist-note");
-  if (cap) cap.textContent = note(suppressed);
+  if (cap) {
+    const hasNullRate = rows.some((r) => r.rate == null);
+    let retNote = "";
+    if (hasNullRate) {
+      const to = f.to || "";
+      const y = Number(to.slice(0, 4));
+      const m = Number(to.slice(5, 7));
+      let ey = y;
+      let em = m - 2;
+      while (em <= 0) {
+        em += 12;
+        ey -= 1;
+      }
+      retNote = `再来率が「—」の帯は、初回から90日たっていない期間です（計算できるのは${ey}年${em}月の初回まで）。`;
+    }
+    cap.textContent = [note(suppressed), retNote].filter(Boolean).join(" ");
+  }
 }
 
 function csvCell(v) {
@@ -428,7 +478,9 @@ function ensureCsvPanel() {
   panel.id = "explore-csv-panel";
   panel.className = "csv-panel";
   panel.hidden = true;
-  btn.insertAdjacentElement("afterend", panel);
+  const row = btn.closest(".toolbar-row");
+  if (row && row.parentElement) row.insertAdjacentElement("afterend", panel);
+  else btn.insertAdjacentElement("afterend", panel);
   return panel;
 }
 

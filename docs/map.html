@@ -1231,6 +1231,12 @@ details.expert h3 { margin-top: 24px; }
   line-height: 1.6;
 }
 .todo-item input { margin-top: 5px; }
+.todo-item a.todo-more,
+a.todo-more {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.toolbar-row { align-items: flex-start; }
 
 /* 期間バー（U-1） */
 .period-bar {
@@ -1349,7 +1355,7 @@ details.expert h3 { margin-top: 24px; }
 </style>
 <link rel="stylesheet" data-shell="fonts" href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&display=swap">
 </head>
-<body data-map="1">
+<body data-map="1" data-period="full">
 <a class="skip-link" href="#main">本文へスキップ</a>
 
 <div class="topbar">
@@ -1435,11 +1441,11 @@ details.expert h3 { margin-top: 24px; }
     <p>患者がどこに住み、どのクリニックから処方箋が来ているかを地図で見ます。</p>
     <div class="meta">
       <span class="chip">くつき薬局南茨木店</span>
-      <span class="chip">表示期間</span>
+      <span class="chip">全期間</span>
       <span class="chip">データ：2026-07-31まで</span>
     </div>
   </header>
-  <details class="takeaway" aria-label="このページのまとめ">
+  <details class="takeaway" open aria-label="このページのまとめ">
     <summary class="tk-summary"><span class="tk-summary-label">結果を見る</span><span class="tk-tone-chip tone-chance">チャンス</span></summary>
     <div class="tk-body"><dl>
     <div class="tk-row"><dt>わかったこと</dt><dd>患者の半分以上は薬局から1km以内に住んでいる。1kmを超えると急に来なくなる。</dd></div>

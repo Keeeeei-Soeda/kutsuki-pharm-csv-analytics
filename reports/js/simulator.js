@@ -20,7 +20,7 @@ export function simulateScenarios(inp) {
   add(rows, "現状", base, base, target, "直近3か月平均");
   add(rows, "はせがわが1割減る", base * (1 - 0.1 * h), base, target, "2院依存のリスク");
   add(rows, "はせがわが3割減る", base * (1 - 0.3 * h), base, target, "最悪ケース");
-  add(rows, "面が1.5倍になる", base * (1 + 0.5 * n), base, target, "2院以外");
+  add(rows, "それ以外の医院が1.5倍になる", base * (1 + 0.5 * n), base, target, "2院以外");
   add(rows, "再来が41%から50%になる", base + retLift, base, target, "概算");
   add(rows, "面1.5倍＋再来50%＋内科2院（各100枚）", base * (1 + 0.5 * n) + retLift + 200, base, target, "全部やっても差が残る");
   return rows;
