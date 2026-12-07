@@ -1,7 +1,7 @@
 /* D案（ソフト・ベント）テーマ。_sidebar.css の後ろに結合され、ベース CSS とサイドバーを上書きする。
    切り替えは src/viz/sidebar.py の THEMES / DEFAULT_THEME（または環境変数 REPORT_THEME）。
-   門前 --gate / 非門前 --nongate は分析上の意味を持つため上書きしない。
-   パステル色は「意味」に使う：緑＝良い、桃＝注意、黄＝補足、紫＝中立。装飾だけの色分けはしない。 */
+   --gate / --nongate の意味（色相: 橙＝隣の2院、青＝それ以外）は変えない。明度のみ調整可。
+   KPI の背景は good（緑）/ bad（赤）/ 色なし の3種類。 */
 :root {
   /* ベース */
   --bg: #fbf6f1;            /* 生成り */
@@ -20,9 +20,9 @@
   --bad-soft: #ffe1dc;
   --ok: #1f6e4d;
 
-  /* 分析上の意味を持つ色（テーマで変えない） */
-  --gate: #c45c26;
-  --nongate: #2f6f9f;
+  /* 隣の2院（橙）／それ以外（青）。色相は維持し明度のみ上げる（U-6） */
+  --gate: #e39a6b;
+  --nongate: #7aa6cc;
 
   /* パステル（タイル用） */
   --mint: #e3f3ec;   --mint-ink: #1f5a40;
@@ -69,10 +69,12 @@ strong, b { font-weight: 700; }
 .sb-period {
   background: var(--butter);
   color: var(--butter-ink);
-  border-radius: 999px;
-  padding: 8px 14px;
+  border-radius: 14px;
+  padding: 10px 14px;
   margin: 0 4px 14px;
   font-weight: 700;
+  font-size: 12px;
+  line-height: 1.45;
 }
 .sb-heading { color: #7a6a60; letter-spacing: .04em; margin: 18px 14px 6px; }
 
@@ -126,14 +128,18 @@ a:focus-visible, button:focus-visible, summary:focus-visible { outline-color: va
 .card { background: var(--surface); border: none; border-radius: var(--radius); box-shadow: var(--shadow); padding: 22px 26px; }
 .grid { gap: 16px; margin-top: 16px; }
 
-/* ===== KPIタイル：色で良し悪しを示す（緑＝良い／桃＝注意／紫＝中立）。文章でも読めるようにする ===== */
-.kpi { box-shadow: none; padding: 20px 22px; }
-.kpi.tone-neutral, .kpi:not(.tone-good):not(.tone-bad) { background: var(--lilac); }
-.kpi.tone-good { background: var(--mint); }
-.kpi.tone-bad { background: var(--peach); }
-.kpi .label { font-size: 13.5px; font-weight: 700; letter-spacing: 0; color: var(--lilac-ink); }
+/* ===== KPIタイル：good=緑／bad=赤／それ以外=白地＋枠（U-8）。記号でも読めるようにする ===== */
+.kpi { box-shadow: none; padding: 20px 22px; border: 1px solid var(--line); background: var(--surface); }
+.kpi.tone-neutral,
+.kpi.tone-chance,
+.kpi:not(.tone-good):not(.tone-bad):not(.tone-caution) { background: var(--surface); border: 1px solid var(--line); }
+.kpi.tone-good { background: var(--mint); border-color: transparent; }
+.kpi.tone-bad,
+.kpi.tone-caution { background: var(--peach); border-color: transparent; }
+.kpi .label { font-size: 13.5px; font-weight: 700; letter-spacing: 0; color: var(--muted); }
 .kpi.tone-good .label { color: var(--mint-ink); }
-.kpi.tone-bad .label { color: var(--peach-ink); }
+.kpi.tone-bad .label,
+.kpi.tone-caution .label { color: var(--peach-ink); }
 .kpi .value { font-weight: 900; font-size: 36px; margin-top: 8px; color: var(--ink); }
 .kpi .sub { font-size: 12.5px; color: var(--ink); opacity: .78; margin-top: 4px; }
 .kpi .compare {
@@ -147,17 +153,57 @@ a:focus-visible, button:focus-visible, summary:focus-visible { outline-color: va
   color: var(--ink);
 }
 .kpi.tone-good .compare::before { content: "◎ "; color: var(--mint-ink); font-weight: 700; }
-.kpi.tone-bad .compare::before { content: "▲ "; color: var(--peach-ink); font-weight: 700; }
+.kpi.tone-bad .compare::before,
+.kpi.tone-caution .compare::before { content: "▲ "; color: var(--peach-ink); font-weight: 700; }
 
-/* ===== 結論ボックス（わかったこと／良い？悪い？／次にやること） ===== */
+/* ===== 結論ボックス（U-4: 初期は閉じ、「結果を見る」で開く） ===== */
 .takeaway {
   margin: 16px 0 8px;
   background: var(--surface);
   border: none;
   border-radius: 24px;
   box-shadow: var(--shadow);
-  padding: 10px 26px;
+  padding: 0;
 }
+.takeaway > .tk-summary {
+  cursor: pointer;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 26px;
+  font-weight: 800;
+  font-size: 16px;
+}
+.takeaway > .tk-summary::-webkit-details-marker { display: none; }
+.takeaway > .tk-summary::before {
+  content: "＋";
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px; height: 26px;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  font-size: 14px;
+  flex: 0 0 auto;
+}
+.takeaway[open] > .tk-summary::before { content: "−"; }
+.tk-summary-label { flex: 0 0 auto; }
+.tk-tone-chip {
+  display: inline-block;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  background: var(--butter);
+  color: var(--butter-ink);
+}
+.tk-tone-chip.tone-good { background: var(--mint); color: var(--mint-ink); }
+.tk-tone-chip.tone-bad { background: var(--peach); color: var(--peach-ink); }
+.tk-tone-chip.tone-caution { background: var(--butter); color: var(--butter-ink); }
+.tk-tone-chip.tone-chance { background: var(--lilac); color: var(--lilac-ink); }
+.takeaway .tk-body { padding: 0 26px 14px; border-top: 1px dashed var(--line); }
 .takeaway dl { margin: 0; }
 .takeaway .tk-row {
   display: grid;
@@ -184,10 +230,9 @@ a:focus-visible, button:focus-visible, summary:focus-visible { outline-color: va
 .takeaway .tk-row.tk-action dt { background: var(--accent); color: #ffffff; }
 .takeaway dd { margin: 0; font-size: 15.5px; line-height: 1.75; padding-top: 2px; }
 .takeaway .tk-row.tk-action dd { font-weight: 700; white-space: pre-line; }
-.kpi.tone-caution .compare::before { content: "△ "; color: var(--butter-ink); font-weight: 700; }
-.kpi.tone-chance .compare::before { content: "◇ "; color: var(--lilac-ink); font-weight: 700; }
 @media (max-width: 599px) {
-  .takeaway { padding: 8px 18px; }
+  .takeaway > .tk-summary { padding: 14px 18px; }
+  .takeaway .tk-body { padding: 0 18px 10px; }
   .takeaway .tk-row { grid-template-columns: 1fr; gap: 8px; }
 }
 
@@ -207,6 +252,58 @@ h3 { font-size: 16px; font-weight: 700; }
   color: var(--ink);
 }
 .fig-explain strong { color: var(--butter-ink); }
+.fig-explain.map-insight,
+.fig-explain[data-keep-body] { display: block; }
+
+/* U-5: この図の読み方（インフォ＋吹き出し） */
+.fig-with-tip { position: relative; }
+.fig-heading-with-tip { position: relative; padding-right: 40px; }
+.info-tip {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 5;
+  width: 32px;
+  height: 32px;
+  border: none;
+  border-radius: 50%;
+  background: var(--butter);
+  color: var(--butter-ink);
+  font: inherit;
+  font-weight: 800;
+  font-size: 15px;
+  cursor: pointer;
+  box-shadow: var(--shadow);
+  padding: 0;
+}
+.fig-heading-with-tip > .info-tip { top: 50%; right: 0; transform: translateY(-50%); }
+.info-tip:hover, .info-tip:focus-visible { background: var(--accent-soft); color: var(--accent-strong); }
+.info-tip-pop {
+  display: none;
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  width: min(320px, 78vw);
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 8px 28px rgba(58, 46, 40, .18);
+  border: 1px solid var(--line);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.65;
+  text-align: left;
+}
+.info-tip-pop strong {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--butter-ink);
+  font-size: 12px;
+}
+.info-tip.is-open .info-tip-pop,
+.info-tip:hover .info-tip-pop,
+.info-tip:focus-visible .info-tip-pop { display: block; }
 
 /* ===== 表 ===== */
 .card.table-scroll { padding: 0; overflow-x: auto; overflow-y: hidden; }
@@ -220,6 +317,11 @@ tr:hover td { background: #fffaf6; }
 .chart-canvas { border: none; border-radius: var(--radius-sm); box-shadow: var(--shadow); }
 .chart-save, .chart-toolbar button, .toolbar-row button, .explore-chip { border-radius: 999px; padding: 6px 12px; }
 .chart-save:hover, .toolbar-row button:hover, .explore-chip:hover { background: var(--sb-hover-bg); }
+.toolbar-row button.is-on {
+  background: var(--accent);
+  color: #fff;
+  border-color: transparent;
+}
 .model-badge { background: var(--lilac); color: var(--lilac-ink); }
 .explore-model-note {
   display: inline-block;
@@ -411,11 +513,116 @@ details.expert h3 { margin-top: 24px; }
 }
 .todo-item input { margin-top: 5px; }
 
+/* 期間バー（U-1） */
+.period-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 14px 24px;
+  margin: 14px 0 8px;
+  padding: 16px 22px;
+  background: var(--surface);
+  border-radius: 20px;
+  box-shadow: var(--shadow);
+}
+.period-bar-label {
+  margin: 0 0 4px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+}
+.period-bar-current {
+  margin: 0 0 10px;
+  font-size: clamp(22px, 2.4vw, 28px);
+  font-weight: 900;
+  line-height: 1.2;
+  color: var(--ink);
+}
+.period-bar-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.period-bar-row select {
+  min-width: 8.5em;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 8px 14px;
+  font: inherit;
+  font-weight: 700;
+  background: var(--bg);
+}
+.period-bar-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.period-bar-presets button {
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 8px 14px;
+  background: var(--bg);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.period-bar-presets button:hover { background: var(--accent-soft); border-color: var(--accent); }
+
+/* 反映時のハイライト（U-1） */
+@keyframes flash-result {
+  0% { box-shadow: 0 0 0 0 rgba(196, 71, 43, .45); }
+  40% { box-shadow: 0 0 0 6px rgba(196, 71, 43, .18); }
+  100% { box-shadow: 0 0 0 0 rgba(196, 71, 43, 0); }
+}
+.is-flash { animation: flash-result .6s ease; }
+
+/* 明細CSVパネル（S-3） */
+.csv-panel {
+  margin: 10px 0 14px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  max-width: 420px;
+}
+.csv-panel-title { margin: 0 0 8px; font-weight: 800; }
+.csv-panel-row { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.csv-panel-check { display: flex; gap: 8px; align-items: center; font-size: 14px; margin-bottom: 12px; }
+.csv-panel-actions { display: flex; gap: 8px; }
+
+/* Phase 3 シミュレータ拡大（S-5） */
+#growth-simulator.sim-wide,
+.sim-wide {
+  width: 100%;
+  padding: 28px 32px;
+}
+.sim-wide .sim-sliders { display: grid; gap: 18px; margin: 20px 0; }
+.sim-wide .sim-row {
+  display: grid;
+  grid-template-columns: minmax(10em, 1.2fr) 1fr auto;
+  gap: 14px;
+  align-items: center;
+}
+.sim-wide .sim-label { font-size: 15px; font-weight: 700; }
+.sim-wide input[type="range"] { width: 100%; height: 2.2em; }
+.sim-wide .sim-val { font-size: 18px; font-weight: 900; min-width: 4em; text-align: right; }
+.sim-wide .sim-reach-num { font-size: clamp(36px, 5vw, 52px); font-weight: 900; }
+@media (max-width: 699px) {
+  .sim-wide .sim-row { grid-template-columns: 1fr; gap: 6px; }
+  .period-bar { padding: 14px 16px; }
+}
+
 @media print {
   body { background: #fff; }
   .wrap { max-width: 100%; padding: 0; }
   .card, .hero, .takeaway, .figure { box-shadow: none; border: 1px solid var(--line); }
   details.expert > * { display: block; }
   details.expert > summary::before { content: none; }
-  .sb-print, .print-actions { display: none; }
+  details.takeaway > .tk-body { display: block; }
+  details.takeaway > .tk-summary::before { content: none; }
+  .info-tip { display: none; }
+  .fig-explain { display: block !important; }
+  .period-bar, .sb-print, .print-actions { display: none; }
 }

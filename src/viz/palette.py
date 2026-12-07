@@ -2,7 +2,8 @@
 
 テーマは :data:`src.viz.sidebar.THEME`（環境変数 REPORT_THEME）に従う。
 A案の値は従来の図の色そのまま。D案は生成りの画面になじむよう彩度を落とす。
-門前 :data:`GATE` / 門前以外 :data:`NONGATE` は全ページで意味が同じなので、テーマで変えない。
+隣の2院 :data:`GATE` / それ以外 :data:`NONGATE` の色相（橙／青）は全ページで同じ。
+明度のみ上げる（U-6）。意味（色相）は変えない。
 """
 
 from __future__ import annotations
@@ -15,8 +16,8 @@ from cycler import cycler
 
 from src.viz.sidebar import THEME
 
-GATE = "#c45c26"
-NONGATE = "#2f6f9f"
+GATE = "#e39a6b"
+NONGATE = "#7aa6cc"
 
 
 @dataclass(frozen=True)

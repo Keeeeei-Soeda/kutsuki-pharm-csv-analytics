@@ -20,7 +20,7 @@ PathLike = Union[str, Path]
 ROOT = Path(__file__).resolve().parents[2]
 TEMPLATES = ROOT / "templates"
 
-PERIOD_LABEL = "受診 2024-09-02 〜 2026-07-31"
+PERIOD_LABEL = "データの範囲 2024年9月〜2026年7月"
 
 # --------------------------------------------------------------------------
 # テーマ（見た目）の切り替え

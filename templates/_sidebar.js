@@ -7,11 +7,11 @@
   var overlay = document.querySelector(".nav-overlay");
   var sidebar = document.getElementById("sidebar");
 
-  /* 印刷時は専門家向けの折りたたみを開いて出し、終わったら元に戻す */
+  /* 印刷時は専門家向け・まとめの折りたたみを開いて出し、終わったら元に戻す */
   var openedForPrint = [];
   window.addEventListener("beforeprint", function () {
     openedForPrint = Array.prototype.filter.call(
-      document.querySelectorAll("details.expert:not([open])"),
+      document.querySelectorAll("details.expert:not([open]), details.takeaway:not([open])"),
       function (d) { d.open = true; return true; }
     );
   });
@@ -159,4 +159,152 @@
       });
     }
   } catch (_e) {}
+}());
+
+/* U-4: section.takeaway を details に包み直し、「結果を見る」で開く */
+(function () {
+  "use strict";
+  var TONE_LABEL = { good: "良い", caution: "注意", bad: "危ない", chance: "チャンス" };
+
+  function wrapTakeaway(sec) {
+    if (!sec || sec.tagName === "DETAILS" || sec.closest("#main > .exec-summary, .exec-summary")) return;
+    var tone = "caution";
+    var toneRow = sec.querySelector(".tk-row[class*='tone-']");
+    if (toneRow) {
+      var m = toneRow.className.match(/tone-(\w+)/);
+      if (m) tone = m[1];
+    }
+    var details = document.createElement("details");
+    details.className = sec.className;
+    var aria = sec.getAttribute("aria-label");
+    if (aria) details.setAttribute("aria-label", aria);
+    var summary = document.createElement("summary");
+    summary.className = "tk-summary";
+    summary.innerHTML =
+      '<span class="tk-summary-label">結果を見る</span>' +
+      '<span class="tk-tone-chip tone-' + tone + '">' + (TONE_LABEL[tone] || tone) + "</span>";
+    var body = document.createElement("div");
+    body.className = "tk-body";
+    while (sec.firstChild) body.appendChild(sec.firstChild);
+    details.appendChild(summary);
+    details.appendChild(body);
+    sec.parentNode.replaceChild(details, sec);
+  }
+
+  document.querySelectorAll("section.takeaway").forEach(wrapTakeaway);
+}());
+
+/* U-5: .fig-explain をインフォマーク＋吹き出しに変換（地図の示唆文は除外） */
+(function () {
+  "use strict";
+  var tipId = 0;
+
+  function isMapInsight(el) {
+    if (el.hasAttribute("data-keep-body") || el.classList.contains("map-insight")) return true;
+    var h = el.previousElementSibling;
+    while (h && h.tagName !== "H2" && h.tagName !== "H3") h = h.previousElementSibling;
+    if (h && /近いのに来局が少ない|この地図から言えること/.test(h.textContent || "")) return true;
+    return false;
+  }
+
+  function placeButton(explain) {
+    var host = explain.previousElementSibling;
+    while (host && (host.classList.contains("caption") || host.tagName === "P")) {
+      host = host.previousElementSibling;
+    }
+    var anchor = null;
+    if (host && (host.classList.contains("figure") || host.classList.contains("chart-wrap") || host.hasAttribute("data-chart"))) {
+      anchor = host;
+      if (!anchor.classList.contains("fig-with-tip")) {
+        anchor.classList.add("fig-with-tip");
+        if (getComputedStyle(anchor).position === "static") anchor.style.position = "relative";
+      }
+    } else {
+      var point = explain.previousElementSibling;
+      while (point && !point.classList.contains("fig-point") && point.tagName !== "H2" && point.tagName !== "H3") {
+        point = point.previousElementSibling;
+      }
+      if (point && (point.classList.contains("fig-point") || point.tagName === "H2" || point.tagName === "H3")) {
+        anchor = point;
+        anchor.classList.add("fig-heading-with-tip");
+      }
+    }
+    return anchor;
+  }
+
+  function closeAll(except) {
+    document.querySelectorAll(".info-tip.is-open").forEach(function (b) {
+      if (b !== except) {
+        b.classList.remove("is-open");
+        b.setAttribute("aria-expanded", "false");
+      }
+    });
+  }
+
+  document.querySelectorAll(".fig-explain").forEach(function (explain) {
+    if (isMapInsight(explain) || explain.dataset.tipReady) return;
+    explain.dataset.tipReady = "1";
+    tipId += 1;
+    var id = "fig-tip-" + tipId;
+    var strong = explain.querySelector("strong");
+    var bodyText = explain.textContent || "";
+    if (strong) bodyText = bodyText.replace(strong.textContent, "").trim();
+    explain.id = id;
+    explain.hidden = true;
+    explain.classList.add("fig-explain-tip");
+
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "info-tip";
+    btn.setAttribute("aria-label", "この図の読み方");
+    btn.setAttribute("aria-describedby", id);
+    btn.setAttribute("aria-expanded", "false");
+    btn.innerHTML = '<span aria-hidden="true">ⓘ</span>';
+
+    var pop = document.createElement("div");
+    pop.className = "info-tip-pop";
+    pop.setAttribute("role", "tooltip");
+    pop.innerHTML = "<strong>この図の読み方</strong>" + bodyText;
+    btn.appendChild(pop);
+
+    var anchor = placeButton(explain);
+    if (anchor) anchor.appendChild(btn);
+    else explain.parentNode.insertBefore(btn, explain);
+
+    function open() {
+      closeAll(btn);
+      btn.classList.add("is-open");
+      btn.setAttribute("aria-expanded", "true");
+    }
+    function close() {
+      btn.classList.remove("is-open");
+      btn.setAttribute("aria-expanded", "false");
+    }
+    function toggle() {
+      if (btn.classList.contains("is-open")) close();
+      else open();
+    }
+
+    btn.addEventListener("mouseenter", open);
+    btn.addEventListener("mouseleave", close);
+    btn.addEventListener("focus", open);
+    btn.addEventListener("blur", function () {
+      window.setTimeout(function () {
+        if (!btn.contains(document.activeElement)) close();
+      }, 0);
+    });
+    btn.addEventListener("click", function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      toggle();
+    });
+  });
+
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape") closeAll(null);
+  });
+  document.addEventListener("click", function (e) {
+    if (!e.target.closest || e.target.closest(".info-tip")) return;
+    closeAll(null);
+  });
 }());

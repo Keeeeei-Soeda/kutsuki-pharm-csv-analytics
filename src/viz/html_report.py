@@ -443,7 +443,17 @@ class HtmlReport:
             f'<div class="tk-row{extra}"><dt>{_esc(head)}</dt><dd>{text}</dd></div>'
             for head, text, extra in parts
         )
-        self._takeaway_html = f'<section class="takeaway" aria-label="このページのまとめ"><dl>{body}</dl></section>'
+        # U-4: 初期は閉じ、「結果を見る」＋トーンチップだけ見せる
+        summary = (
+            f'<summary class="tk-summary">'
+            f'<span class="tk-summary-label">結果を見る</span>'
+            f'<span class="tk-tone-chip tone-{_esc(tone)}">{_esc(label)}</span>'
+            f"</summary>"
+        )
+        self._takeaway_html = (
+            f'<details class="takeaway" aria-label="このページのまとめ">'
+            f"{summary}<div class=\"tk-body\"><dl>{body}</dl></div></details>"
+        )
 
     @contextmanager
     def expert_details(
