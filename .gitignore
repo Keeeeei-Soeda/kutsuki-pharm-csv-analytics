@@ -40,3 +40,8 @@ data/processed_before/
 # Agent / local
 agent-tools/
 .cursor/
+
+# CYO 原本（変換前）。変換後 CSV は data/raw/ 配下で既に除外
+*.CYO
+*.cyo
+data/private/

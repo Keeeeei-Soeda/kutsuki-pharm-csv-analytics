@@ -66,6 +66,11 @@ FILE_SPECS: Dict[str, dict] = {
     "prescriptions_monthly": {},
     "prescriptions_by_age": {},
     "juryoritsu_by_age": {},
+    # cyo-reader 変換後CSV（人が data/raw/cyo_dispensing.csv に置く。無くても既存処理は止まらない）
+    "cyo_dispensing": {
+        "parse_dates": ["処方年月日", "調剤年月日"],
+        "optional": True,
+    },
 }
 
 AGE_CLASS_EXCEL_FIX = {"5月9日": "5-9", "10月14日": "10-14"}
@@ -78,6 +83,10 @@ def raw_path(logical_name: str) -> Path:
     return path
 
 
+def is_optional(logical_name: str) -> bool:
+    return bool(FILE_SPECS.get(logical_name, {}).get("optional"))
+
+
 def _normalize_age_class(series: pd.Series) -> pd.Series:
     return series.replace(AGE_CLASS_EXCEL_FIX)
 
@@ -87,16 +96,26 @@ def read_csv(
     *,
     apply_age_fix: bool = True,
     corrections: bool = True,
-) -> pd.DataFrame:
+    missing_ok: Optional[bool] = None,
+) -> Optional[pd.DataFrame]:
     """data/raw（または raw_before）から論理名で読み込む。raw 自体は上書きしない。
 
     ``config/corrections.yaml`` の有効な補正は読み込み直後に適用される
     （生データ + 補正定義 = 分析用データ）。
+
+    ``optional`` な論理名、または ``missing_ok=True`` のとき、ファイルが無ければ
+    ``None`` を返す（既存の必須CSVは従来どおり例外）。
     """
     spec = FILE_SPECS.get(logical_name, {})
+    allow_missing = is_optional(logical_name) if missing_ok is None else missing_ok
+    path = RAW_DIR / f"{logical_name}.csv"
+    if not path.exists():
+        if allow_missing:
+            return None
+        raise FileNotFoundError(f"raw CSV not found: {path}")
     parse_dates = spec.get("parse_dates")
     df = pd.read_csv(
-        raw_path(logical_name),
+        path,
         encoding="utf-8-sig",
         parse_dates=parse_dates if parse_dates else None,
         low_memory=False,
@@ -117,7 +136,12 @@ def read_csv(
 
 def load_all(names: Optional[list] = None) -> Dict[str, pd.DataFrame]:
     targets = names or list(FILE_SPECS.keys())
-    return {name: read_csv(name) for name in targets}
+    out: Dict[str, pd.DataFrame] = {}
+    for name in targets:
+        df = read_csv(name)
+        if df is not None:
+            out[name] = df
+    return out
 
 
 def ensure_dirs() -> None:

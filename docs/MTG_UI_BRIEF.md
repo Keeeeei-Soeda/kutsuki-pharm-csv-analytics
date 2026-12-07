@@ -3,7 +3,7 @@
 対象リポジトリ: `kutsuki-pharm-csv-analytics`（最新コミット `11d386b` 時点の構成で記述）
 置き場所の推奨: `docs/MTG_UI_BRIEF.md`
 
-> **対象外:** CYOファイル（レセプト電算ファイル）の解析は別途実装する。本指示書の作業では、CYO関連のファイル・コード・設定を追加・変更しない。
+> **CYO:** 解析・変換は別リポジトリ `cyo-reader` で行う。本ダッシュボードは変換済み CSV（`data/raw/cyo_dispensing.csv`）を `src/io.py` で読むだけ（画面への追加は照合率を見て別途）。
 
 ---
 

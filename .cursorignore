@@ -1,0 +1,7 @@
+# 本物の CYO・私有データは Cursor に読ませない
+data/private/
+**/*.CYO
+**/*.cyo
+data/raw/
+data/raw_before/
+.env
