@@ -59,10 +59,9 @@ def build_explore() -> Path:
 
     rep.section("clinics", "クリニック別ランキング")
     rep.add_html(
-        '<div class="toolbar-row"><label>表示件数 <input id="rank-n" type="range" min="5" max="21" value="10"/> '
-        '<span id="rank-n-label">10</span></label>'
+        '<div class="toolbar-row">'
         '<button type="button" id="save-clinics">画像として保存</button></div>'
-        '<p id="clinic-note" class="caption"></p>'
+        '<p id="clinic-note" class="caption">上位10件を表示。全件は下の明細で確認できます。</p>'
         '<p class="caption">棒をクリックすると、そのクリニックに絞り込みます。</p>'
     )
     rep.chart("chart-clinics", "clinic_rank", fallback=FIGURES / "phase1_top_clinics.png")

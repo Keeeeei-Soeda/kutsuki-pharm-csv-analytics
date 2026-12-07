@@ -635,7 +635,7 @@ def write_report(ev: pd.DataFrame, did: Dict, its: Dict, figs: Dict[str, Path],
                 compare=f"年表の{len(ev)}件のうち、効果を測れる時期と期間があったもの", tone="neutral")
     rep.add_kpi("効いたか判定できた施策", f"{n_confirmed}件 / {n_eval}件",
                 compare="判定するには記録が足りなかった",
-                tone="good" if n_confirmed else "caution")
+                tone="good" if n_confirmed else "bad")
     rep.add_kpi("分析した患者", f"{n_new:,}人", "初めて来局した日で数えた人数",
                 compare=f"1か月あたり平均 約{n_new / months:,.0f}人", tone="neutral")
 

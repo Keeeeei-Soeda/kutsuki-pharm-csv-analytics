@@ -816,6 +816,33 @@ def write_reports(catch, matrix, mesh_stats, pressure, net, map_path: Path, vt: 
         ],
         numeric_cols=[1, 2, 3, 4, 5, 6],
     )
+    if len(near_low):
+        d1 = float(near_low.iloc[0]["距離km"])
+        insight_lines = [
+            (
+                f"近いのに来局が少ない候補の筆頭は{t1}（約{d1:.1f}km・人口{p1:,}人・来た人{v1}人）"
+                + (
+                    f"と{t2}（約{float(near_low.iloc[1]['距離km']):.1f}km・人口{p2:,}人・来た人{v2}人）"
+                    if len(near_low) > 1
+                    else ""
+                )
+                + "です。"
+            ),
+            f"1km以内では人口の約{plain['rate_1km']:.0%}が来局している一方、これらの地域はその半分以下の水準です。",
+            f"半径2km以内に競合薬局が{plain['n_comp']}軒あり、近いだけでは選ばれない構造があります。",
+            "次の一手は、候補町へのQR付きチラシ配布と、配布日・枚数の記録（Phase 5）です。",
+        ]
+        if plain.get("n_comp_500m"):
+            insight_lines.insert(
+                2,
+                f"とくに500m以内にも{plain['n_comp_500m']}軒あるため、距離だけでは説明しきれません。",
+            )
+        insight_html = "".join(f"<p>{line}</p>" for line in insight_lines[:5])
+        rep.add_html(
+            '<div class="fig-explain map-insight" data-keep-body="1">'
+            "<strong>この地図から言えること</strong>"
+            f"{insight_html}</div>"
+        )
     rep.add_html(
         '<div class="card map-cta"><p>地域ごとの様子は、町名入りの地図で見るほうがわかりやすくなります。'
         "自店・クリニック・競合薬局・患者が多い範囲を重ねて表示できます。</p>"

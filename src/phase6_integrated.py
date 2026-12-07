@@ -494,11 +494,11 @@ def write_integrated_report(fc: Dict, sim: Dict, diagram: Path, academic: Path) 
                 if level.recent_mean > prev_year_value else "bad")
     yoy = (level.recent_mean / prev_year_value - 1) if prev_year_value else 0
     rep.add_kpi("前年同期比", f"{yoy:+.0%}", f"{prev_year_value:,.0f}枚 → {level.recent_mean:,.0f}枚",
-                compare=f"{level.period_label}", tone="good" if yoy > 0 else "caution")
+                compare=f"{level.period_label}", tone="good" if yoy > 0 else "bad")
     rep.add_kpi("現状", f"{level.recent_mean:,.0f}枚/月", f"{level.period_label}の平均",
                 compare=f"参考：全期間の平均は {level.all_mean:,.0f}枚/月", tone="neutral")
     rep.add_kpi("目標3,000枚まで", f"あと{level.gap:,.0f}枚/月", f"現状の{level.ratio:.2f}倍が必要",
-                compare="今のペースでは届く時期が見えない", tone="caution")
+                compare="今のペースでは届く時期が見えない", tone="bad")
 
     rep.takeaway(
         finding=f"来月は約{level.recent_mean:,.0f}枚の見込み。この1年で伸びたが、2026年に入ってからは横ばい。",

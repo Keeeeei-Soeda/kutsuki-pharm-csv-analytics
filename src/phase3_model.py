@@ -644,8 +644,9 @@ def write_reports(vr, mesh_m, clogit, huff, growth) -> Dict[str, Path]:
     )
     combo_row = growth["scenarios"].loc[growth["scenarios"]["シナリオ"].astype(str).str.contains("面1.5", na=False)]
     combo_val = float(combo_row["予測月間件数"].iloc[0]) if len(combo_row) else growth["best_value"]
-    rep.add_kpi("全部うまくいった場合", f"約{combo_val:,.0f}枚/月", "面1.5倍・再来50%・内科2院",
-                compare=f"目標まで、まだ {level.target - combo_val:,.0f}枚/月 足りない", tone="caution")
+    rep.add_kpi("すべての条件を最大にした場合", f"約{combo_val:,.0f}枚/月",
+                "それ以外の医院1.5倍・再来率50%・新しい内科2院",
+                compare=f"目標まで、まだ {level.target - combo_val:,.0f}枚/月 足りない", tone="bad")
     rep.add_kpi("目標までの距離", f"{level.ratio:.2f}倍",
                 f"現状 {level.recent_mean:,.0f}枚/月（{level.period_label}平均）→ 目標 {level.target:,.0f}枚",
                 compare=f"参考：全期間の平均は {level.all_mean:,.0f}枚/月", tone="bad")
@@ -653,26 +654,27 @@ def write_reports(vr, mesh_m, clogit, huff, growth) -> Dict[str, Path]:
                 compare="くわしい距離の話は下の折りたたみへ", tone="neutral")
 
     rep.takeaway(
-        finding=f"今の医院だけで伸ばせるのは、全部うまくいっても月{combo_val:,.0f}枚まで。目標3,000枚には足りない。",
+        finding=f"今の医院だけで伸ばせるのは、すべての条件を最大にしても月{combo_val:,.0f}枚まで。目標3,000枚には足りない。",
         judgment="目標は今の商圏の延長では届かない。",
         action="新しい処方元の候補を3院決める。条件：半径1km以内、内科、うちへの処方箋が月10枚未満。",
         measure="候補3院からの枚数が、半年後に月100枚以上。",
-        link="#scenarios",
+        link="#try",
         tone="caution",
     )
 
-    rep.section("scenarios", "施策ごとの到達見込み")
-    rep.add_html('<section class="card span-12" id="growth-simulator" data-simulator="1"><h3>条件を動かして試す</h3></section>')
-    rep.figure(
-        FIGURES / "phase3_scenarios_plain.png",
-        point=f"どの施策を強めても、目標の3,000枚には届きません（最大は約{growth['best_value']:,.0f}枚）。",
-        explain=(
-            "隣の2院が減った場合・それ以外の医院が増えた場合・再来が増えた場合の月の処方箋枚数です。"
-            "点線が現状、橙の破線が目標3,000枚です。"
-        ),
-    )
+    rep.section("try", "条件を動かして試す")
+    rep.add_html('<section class="card span-12 sim-wide" id="growth-simulator" data-simulator="1"></section>')
 
     with rep.expert_details("専門家向けの詳細（来局率モデル・クリニック選択・Huff・シナリオ表）"):
+        rep.section("scenarios", "施策ごとの到達見込み（代表シナリオ）")
+        rep.figure(
+            FIGURES / "phase3_scenarios_plain.png",
+            point=f"どの施策を強めても、目標の3,000枚には届きません（最大は約{growth['best_value']:,.0f}枚）。",
+            explain=(
+                "隣の2院が減った場合・それ以外の医院が増えた場合・再来が増えた場合の月の処方箋枚数です。"
+                "点線が現状、橙の破線が目標3,000枚です。"
+            ),
+        )
         rep.callout(
             "限界",
             [

@@ -299,13 +299,15 @@ ul {{ padding-left: 1.2rem; }}
       <span class="chip">データ：2026-07-31まで</span>
     </div>
   </header>
-  <section class="takeaway" aria-label="このページのまとめ"><dl>
+  <details class="takeaway" aria-label="このページのまとめ">
+    <summary class="tk-summary"><span class="tk-summary-label">結果を見る</span><span class="tk-tone-chip tone-chance">チャンス</span></summary>
+    <div class="tk-body"><dl>
     <div class="tk-row"><dt>わかったこと</dt><dd>患者の半分以上は薬局から1km以内に住んでいる。1kmを超えると急に来なくなる。</dd></div>
     <div class="tk-row tone-chance"><dt>判断</dt><dd>チャンス。近所には強い。1.5〜2kmに、まだ来ていない人が多い地域がある。</dd></div>
     <div class="tk-row tk-action"><dt>今月やること</dt><dd>千里丘西と西駅前町に、QRコード付きチラシを各2,000枚。配布日と枚数を Phase 5 の記録表に書く。</dd></div>
     <div class="tk-row"><dt>効いたかの見方</dt><dd>配布後8週間で、この2町からの初めての患者が月5人以上（今は月0〜1人）。</dd></div>
     <div class="tk-row tk-link"><dt>くわしくは</dt><dd><a href="phase2_catchment.html#targets">根拠の表・図</a></dd></div>
-  </dl></section>
+  </dl></div></details>
 
   <h2 id="map-sec">地図</h2>
   <div class="map-shell" id="map-shell" data-map="1">

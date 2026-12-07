@@ -1,0 +1,35 @@
+# 定着の価値（売上）の基準値。
+# 出典は北川氏から受領する厚生労働省資料を想定。受領までは仮置き。
+# 資料名の候補: 「調剤医療費（電算処理分）の動向」
+provisional: true
+source_label: "基準値は仮置き（厚生労働省資料の受領後に差し替え）"
+# source_label: "出典：厚生労働省『調剤医療費（電算処理分）の動向』（年度）"
+
+# 診療科ごとの基準。単価は処方箋1枚あたり（円）、年間来局回数×継続年数で基準LTVを算出。
+departments:
+  内科:
+    rx_unit_yen: 8500
+    visits_per_year: 8
+    years: 15
+  耳鼻咽喉科:
+    rx_unit_yen: 5500
+    visits_per_year: 4
+    years: 3
+  皮膚科:
+    rx_unit_yen: 5000
+    visits_per_year: 4
+    years: 3
+  眼科:
+    rx_unit_yen: 5200
+    visits_per_year: 3
+    years: 4
+  小児科:
+    rx_unit_yen: 4800
+    visits_per_year: 5
+    years: 5
+  その他:
+    rx_unit_yen: 6000
+    visits_per_year: 4
+    years: 5
+
+default_dept: その他

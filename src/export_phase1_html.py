@@ -102,14 +102,14 @@ def build_phase1_html() -> Path:
     hira_name = _short_name(str(abc.loc[abc["クリニックID"].astype(str).eq(HIRAYAMA_ID), "クリニック名"].iloc[0]), 14) if (abc["クリニックID"].astype(str) == HIRAYAMA_ID).any() else "平山皮フ科"
 
     rep.add_kpi(hase_name, f"{hase:,.0f}枚/月", f"{hase / level.recent_mean:.0%}",
-                compare=f"{level.period_label}の平均", tone="caution")
+                compare=f"{level.period_label}の平均", tone="bad")
     rep.add_kpi(hira_name, f"{hira:,.0f}枚/月", f"{hira / level.recent_mean:.0%}",
-                compare=f"{level.period_label}の平均", tone="caution")
+                compare=f"{level.period_label}の平均", tone="bad")
     rep.add_kpi("それ以外の医院", f"{other_m:,.0f}枚/月", f"{other_m / level.recent_mean:.0%}",
                 compare=f"{n_other_clinics}院、1院あたり平均 {other_m / max(n_other_clinics, 1):.1f}枚/月",
                 tone="neutral")
     rep.add_kpi("内科からの処方箋", f"{intern_m:,.0f}枚/月", f"{intern_m / level.recent_mean:.0%}",
-                compare="長く通う患者の入口", tone="chance")
+                compare="長く通う患者の入口", tone="neutral")
 
     drop10 = hase * 0.1
     rep.takeaway(
@@ -131,11 +131,19 @@ def build_phase1_html() -> Path:
     )
 
     rep.section("clinics", "クリニック別の処方箋")
+    rep.add_html(
+        '<div class="toolbar-row" id="top-n-toggle" role="group" aria-label="上位院数の切替">'
+        '<button type="button" data-top-n="1">上位1院</button>'
+        '<button type="button" data-top-n="2" class="is-on">上位2院</button>'
+        '<button type="button" data-top-n="3">上位3院</button>'
+        '<button type="button" data-top-n="5">上位5院</button>'
+        "</div>"
+        f'<p class="fig-point" id="top-share-note">上位2院だけで処方箋全体の{top2_share:.0%}を占めています。</p>'
+    )
     rep.chart(
         "p1-clinics",
         "clinic_rank",
         fallback=FIGURES / "phase1_top_clinics.png",
-        point=f"上位2院だけで処方箋全体の{top2_share:.0%}を占めています。",
         explain="期間中の処方箋が多いクリニック上位10件です。棒の右の割合は、全処方箋に対する割合です。",
     )
 

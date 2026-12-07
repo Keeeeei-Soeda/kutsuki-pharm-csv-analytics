@@ -166,8 +166,10 @@ def _retention_curve(df: pd.DataFrame, max_month: int = 12) -> pd.Series:
 
 
 def _plot_retention_curve(curves: Dict[str, pd.Series]) -> None:
+    from src.viz.palette import GATE, NONGATE
+
     fig, ax = plt.subplots(figsize=(10, 4.6))
-    for label, color in [(AXIS_TOP2, "#c45c26"), (AXIS_OTHER, "#2f6f9f")]:
+    for label, color in [(AXIS_TOP2, GATE), (AXIS_OTHER, NONGATE)]:
         s = curves[label].iloc[1:] * 100
         ax.plot(s.index, s.values, marker="o", color=color, lw=2, label=f"初回が{AXIS_PLAIN[label]}")
         ax.text(s.index[-1] + 0.2, s.values[-1], f"{s.values[-1]:.0f}%", color=color, va="center", fontsize=10)
@@ -239,7 +241,9 @@ def first_retention_logit(vh: pd.DataFrame, patients: pd.DataFrame) -> Dict:
     fig, axes = plt.subplots(1, 2, figsize=(11, 4.5))
     ax = axes[0]
     by_axis = d.loc[mask].groupby("初回軸")["定着90"].mean()
-    by_axis.plot(kind="bar", ax=ax, color=["#c45c26", "#2f6f9f", "#888"])
+    from src.viz.palette import GATE, NONGATE
+
+    by_axis.plot(kind="bar", ax=ax, color=[GATE, NONGATE, "#888"])
     ax.set_ylim(0, 1)
     ax.set_ylabel("90日以内再来率")
     ax.set_xticklabels([AXIS_PLAIN.get(str(t.get_text()), t.get_text()) for t in ax.get_xticklabels()], rotation=0)
@@ -589,8 +593,109 @@ def lapsed_regulars(vh: pd.DataFrame, patients: pd.DataFrame) -> Dict:
     return {"n": int(flag.sum()), "n_intern": intern, "path": str(path)}
 
 
-def write_reports(cohort, ret, surv, house, ltv, multi, clus, lapsed: Dict | None = None) -> Dict[str, Path]:
+def _load_benchmarks() -> dict:
+    path = ROOT / "config" / "benchmarks.yaml"
+    with path.open(encoding="utf-8") as f:
+        return yaml.safe_load(f) or {}
+
+
+def value_by_dept(patients: pd.DataFrame, vh: pd.DataFrame, ret: Dict) -> Dict:
+    """診療科別の定着価値（売上ベース）。基準値は config/benchmarks.yaml。
+
+    再来率はクリニック別集計（ret）を初回クリニックに紐づけ、来局回数は patient_master の受診回数を使う
+    （全受診明細との突合は重いので避ける）。
+    """
+    del vh  # シグネチャ互換のため受け取るが使わない
+    bm = _load_benchmarks()
+    depts_cfg = bm.get("departments") or {}
+    default_key = bm.get("default_dept") or "その他"
+    default_cfg = depts_cfg.get(default_key) or {"rx_unit_yen": 6000, "visits_per_year": 4, "years": 5}
+
+    p = patients.copy()
+    try:
+        cm = read_csv("clinic_master")
+        id_to_dept = cm.set_index(cm["クリニックID"].astype(str))["診療科"].astype(str).to_dict()
+    except Exception:
+        id_to_dept = {}
+    p["診療科"] = p["初回クリニックID"].astype(str).map(id_to_dept).fillna(default_key)
+
+    def canon(dept: str) -> str:
+        s = str(dept)
+        for key in depts_cfg:
+            if key != default_key and key in s:
+                return key
+        return default_key
+
+    p["科キー"] = p["診療科"].map(canon)
+    cutoff = ret.get("cutoff") or (END_DATE - pd.Timedelta(days=RETENTION_DAYS))
+    eligible = p.loc[p["初回受診日"] <= cutoff].copy()
+    clinic_rate = ret.get("by_clinic")
+    overall_rate = float(ret.get("rate_all_eligible") or ret.get("rate") or 0.0)
+    if clinic_rate is not None and len(clinic_rate):
+        rate_map = clinic_rate["再来率"].to_dict()
+        eligible["再来率90"] = eligible["初回クリニック名"].map(rate_map).fillna(overall_rate)
+    else:
+        eligible["再来率90"] = overall_rate
+    if "受診回数" in eligible.columns:
+        eligible["来局回数"] = pd.to_numeric(eligible["受診回数"], errors="coerce").fillna(1)
+    else:
+        eligible["来局回数"] = 1.0
+
+    rows = []
+    for key, g in eligible.groupby("科キー"):
+        cfg = depts_cfg.get(key) or default_cfg
+        unit = float(cfg.get("rx_unit_yen", default_cfg["rx_unit_yen"]))
+        bench_ltv = unit * float(cfg.get("visits_per_year", 4)) * float(cfg.get("years", 5))
+        n = int(len(g))
+        rate = float(g["再来率90"].mean()) if n else 0.0
+        mean_v = float(g["来局回数"].mean()) if n else 0.0
+        obs_sales = mean_v * unit
+        gap = bench_ltv - obs_sales
+        miss = max(0.0, gap) * n
+        rows.append(
+            {
+                "診療科": key,
+                "初回患者数": n,
+                "再来率90": rate,
+                "来局回数": mean_v,
+                "単価": unit,
+                "観測売上": obs_sales,
+                "基準LTV": bench_ltv,
+                "差分": gap,
+                "取りこぼし": miss,
+            }
+        )
+    rows.sort(key=lambda r: -r["取りこぼし"])
+    unit_map = {r["診療科"]: r["単価"] for r in rows}
+    ltv_map = {r["診療科"]: r["基準LTV"] for r in rows}
+    overall = {
+        "初回患者数": int(eligible.shape[0]),
+        "再来率90": float(eligible["再来率90"].mean()) if len(eligible) else 0.0,
+        "来局回数": float(eligible["来局回数"].mean()) if len(eligible) else 0.0,
+        "単価": float(np.average([r["単価"] for r in rows], weights=[max(r["初回患者数"], 1) for r in rows])) if rows else 0.0,
+        "観測売上": 0.0,
+        "基準LTV": 0.0,
+        "差分": 0.0,
+        "取りこぼし": sum(r["取りこぼし"] for r in rows),
+    }
+    if overall["初回患者数"]:
+        units = eligible["科キー"].map(unit_map).fillna(default_cfg["rx_unit_yen"])
+        overall["観測売上"] = float((eligible["来局回数"] * units).mean())
+        overall["基準LTV"] = float(eligible["科キー"].map(ltv_map).fillna(0).mean())
+        overall["差分"] = overall["基準LTV"] - overall["観測売上"]
+    return {
+        "provisional": bool(bm.get("provisional", True)),
+        "source_label": bm.get("source_label") or "基準値は仮置き",
+        "rows": rows,
+        "overall": overall,
+    }
+
+
+def write_reports(
+    cohort, ret, surv, house, ltv, multi, clus, lapsed: Dict | None = None, value: Dict | None = None
+) -> Dict[str, Path]:
     lapsed = lapsed or {}
+    value = value or {}
     md = f"""# Phase 4: 継続・定着・LTV・セグメンテーション
 
 ## わかったこと3点
@@ -702,12 +807,12 @@ def write_reports(cohort, ret, surv, house, ltv, multi, clus, lapsed: Dict | Non
     hira_n = int(hira_row["人数"].iloc[0]) if len(hira_row) else 0
     kashima_rate = float(kashima["再来率"].iloc[0]) if len(kashima) else float("nan")
     rep.add_kpi("3か月以内にもう一度来た人", f"{rate:.0%}", f"初回の {ret['n_eligible']:,}人のうち",
-                compare=f"隣の2院経由 {gate_rate:.0%} ／ それ以外 {nongate_rate:.0%}", tone="caution")
+                compare=f"隣の2院経由 {gate_rate:.0%} ／ それ以外 {nongate_rate:.0%}", tone="bad")
     rep.add_kpi("次に来るまでの間隔", f"約{weeks:.0f}週間", f"真ん中の値 {surv['median_gap']:.0f}日",
                 compare=f"4週間以内に次の来局があった割合は {surv['share_le28']:.0%}", tone="neutral")
     rep.add_kpi("医院による差", f"{bc['再来率'].max():.0%} 〜 {bc['再来率'].min():.0%}",
                 f"{hi_name} 〜 {lo_name}",
-                compare=f"初回の患者が{MIN_CLINIC_PATIENTS}人以上の {len(bc)}院", tone="caution")
+                compare=f"初回の患者が{MIN_CLINIC_PATIENTS}人以上の {len(bc)}院", tone="bad")
     lapsed_n = lapsed.get("n", 0) if isinstance(lapsed, dict) else 0
     intern_lapsed = lapsed.get("n_intern", 0) if isinstance(lapsed, dict) else 0
     if lapsed_n:
@@ -722,9 +827,87 @@ def write_reports(cohort, ret, surv, house, ltv, multi, clus, lapsed: Dict | Non
         ),
         action="平山皮フ科経由とかしまクリニック経由の初回患者に、「次回の来局案内カード」を渡し、LINE登録を案内する。渡した人数を記録する。",
         measure=f"3か月後に、平山経由の再来が {hira_rate:.0%} → 45%。" if hira_n else "3か月後に、再来が低い医院の割合が5ポイント上がる。",
-        link="#clinics",
+        link="#value",
         tone="caution",
     )
+
+    if value.get("rows"):
+        ov = value["overall"]
+        src = value.get("source_label") or "基準値は仮置き"
+        rep.section("value", "定着の価値（売上でみる）")
+        rep.paragraph(src)
+        rep.add_html(
+            '<div class="toolbar-row" id="value-tabs" role="tablist">'
+            '<button type="button" data-value-tab="all" class="is-on">全体</button>'
+            '<button type="button" data-value-tab="dept">診療科別</button>'
+            '<label class="sb-toggle" style="margin-left:auto">'
+            '<input type="checkbox" id="value-sales-toggle" checked/>売上で表示</label>'
+            "</div>"
+            '<div id="value-panel-all" class="value-panel">'
+            f'<p class="fig-point" data-sales-on>取りこぼし額の合計（目安）は約{ov["取りこぼし"]:,.0f}円です。'
+            f'初回{ov["初回患者数"]:,}人・90日再来{ov["再来率90"]:.0%}・1人あたり来局{ov["来局回数"]:.1f}回。</p>'
+            f'<p class="fig-point" data-sales-off hidden>回数ベース：初回{ov["初回患者数"]:,}人・90日再来{ov["再来率90"]:.0%}・'
+            f'1人あたり来局{ov["来局回数"]:.1f}回（売上換算はオフ）。</p>'
+            "</div>"
+        )
+        dept_rows = [
+            [
+                r["診療科"],
+                f"{r['初回患者数']:,}",
+                f"{r['再来率90']:.0%}",
+                f"{r['来局回数']:.1f}",
+                f"{r['単価']:,.0f}",
+                f"{r['観測売上']:,.0f}",
+                f"{r['基準LTV']:,.0f}",
+                f"{r['差分']:,.0f}",
+                f"{r['取りこぼし']:,.0f}",
+            ]
+            for r in value["rows"]
+        ]
+        rep.add_html('<div id="value-panel-dept" class="value-panel" hidden>')
+        rep.table(
+            [
+                "診療科",
+                "初回患者数",
+                "90日再来率",
+                "1人あたり来局回数",
+                "処方箋1枚あたり単価（円）",
+                "1人あたり売上（観測）",
+                "基準LTV",
+                "差分",
+                "取りこぼし額の合計",
+            ],
+            dept_rows,
+            numeric_cols=[1, 2, 3, 4, 5, 6, 7, 8],
+        )
+        rep.add_html("</div>")
+        rep.paragraph(
+            "取りこぼし額＝（基準LTV − 1人あたり売上）× 人数。基準LTVは単価×年間来局回数×継続年数です。"
+            f"粗利の目安（1回{ltv['margin']:,.0f}円）は下の表に残しています。"
+        )
+        rep.add_html(
+            "<script>(function(){"
+            "var tabs=document.getElementById('value-tabs');if(!tabs)return;"
+            "var all=document.getElementById('value-panel-all');"
+            "var dept=document.getElementById('value-panel-dept');"
+            "var toggle=document.getElementById('value-sales-toggle');"
+            "function setSales(on){"
+            "document.querySelectorAll('[data-sales-on]').forEach(function(el){el.hidden=!on;});"
+            "document.querySelectorAll('[data-sales-off]').forEach(function(el){el.hidden=on;});"
+            "if(!dept)return;"
+            "var idx=[4,5,6,7,8];"
+            "dept.querySelectorAll('tr').forEach(function(tr){"
+            "idx.forEach(function(i){var c=tr.children[i];if(c)c.style.display=on?'':'none';});"
+            "});}"
+            "tabs.querySelectorAll('[data-value-tab]').forEach(function(btn){"
+            "btn.addEventListener('click',function(){"
+            "tabs.querySelectorAll('[data-value-tab]').forEach(function(b){b.classList.toggle('is-on',b===btn);});"
+            "var k=btn.getAttribute('data-value-tab');"
+            "if(all)all.hidden=k!=='all';if(dept)dept.hidden=k!=='dept';"
+            "});});"
+            "if(toggle){toggle.addEventListener('change',function(){setSales(toggle.checked);});setSales(toggle.checked);}"
+            "})();</script>"
+        )
 
     rep.section("curve", "初回から何か月後まで来ているか")
     curves = cohort.get("curves") or {}
@@ -774,7 +957,11 @@ def write_reports(cohort, ret, surv, house, ltv, multi, clus, lapsed: Dict | Non
         numeric_cols=[1, 2, 3, 4, 5],
     )
 
-    rep.section("ltv", "1人あたりの粗利の目安")
+    rep.section("ltv", "1人あたりの粗利の目安（サブ）")
+    rep.paragraph(
+        f"売上セクションの補助指標です。観測期間中の来局回数 × 1回あたり粗利（既定 {ltv['margin']:,.0f}円）。"
+        "期間後も通い続ける人の分は含まないため、少なめの値です。"
+    )
     rep.table(
         ["粗利を1回◯円と仮定した場合", "1人あたり粗利合計（全体）", "初回が隣の2院", "初回がそれ以外"],
         [
@@ -783,7 +970,6 @@ def write_reports(cohort, ret, surv, house, ltv, multi, clus, lapsed: Dict | Non
         ],
         numeric_cols=[1, 2, 3],
     )
-    rep.paragraph("観測期間中の来局回数 × 1回あたりの粗利です。期間後も通い続ける人の分は含まないため、少なめの値です。")
 
     with rep.expert_details("専門家向けの詳細（コホート・ロジスティック・生存分析・マルチレベル・クラスタ）"):
         rep.callout(
@@ -916,7 +1102,8 @@ def run_phase4() -> Dict:
     multi = multilevel_visits(patients)
     clus = cluster_patients(patients)
     lapsed = lapsed_regulars(data["vh"], patients)
-    paths = write_reports(cohort, ret, surv, house, ltv, multi, clus, lapsed)
+    value = value_by_dept(patients, data["vh"], ret)
+    paths = write_reports(cohort, ret, surv, house, ltv, multi, clus, lapsed, value)
     publish_docs(paths["html"])
     return {
         "paths": paths,
