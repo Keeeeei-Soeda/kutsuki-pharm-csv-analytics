@@ -30,7 +30,7 @@ from src.io import (
     REPORTS_DIR,
 )
 from src.kpi import save_page_summary
-from src.viz.color_tokens import GATE_BASE
+from src.viz.color_tokens import ACCENT_LINE, GATE_BASE, GATE_LIGHT, GREY, NEAR, NONGATE_BASE, STORE
 from src.viz.html_report import HtmlReport
 
 FIGURES = FIGURES_DIR
@@ -154,7 +154,7 @@ def plain_map_axes(ax, gaz: pd.DataFrame, max_labels: int = 14, within_km: float
         placed.append((r["緯度"], r["経度"]))
         ax.text(r["経度"], r["緯度"], r["町名"], fontsize=7.5, color="#1b2430", ha="center", va="center",
                 bbox=dict(boxstyle="round,pad=0.15", fc="white", ec="none", alpha=0.7))
-    ax.text(PHARMACY_LON, PHARMACY_LAT, "  自店", fontsize=9, fontweight="bold", color="#0f6a6a", va="center")
+    ax.text(PHARMACY_LON, PHARMACY_LAT, "  自店", fontsize=9, fontweight="bold", color=STORE, va="center")
 
 
 def load_visits() -> Tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.DataFrame]:
@@ -228,17 +228,17 @@ def clinic_catchments(vt: pd.DataFrame, gaz: pd.DataFrame, min_visits: int = 100
                 xx, yy = np.meshgrid(np.linspace(xmin, xmax, 60), np.linspace(ymin, ymax, 60))
                 zz = kde(np.vstack([xx.ravel(), yy.ravel()])).reshape(xx.shape)
                 levels = np.quantile(zz, [0.2, 0.5])
-                ax.contour(xx, yy, zz, levels=levels, colors=["#4C78A8", "#E45756"], linewidths=1.2)
+                ax.contour(xx, yy, zz, levels=levels, colors=[NONGATE_BASE, ACCENT_LINE], linewidths=1.2)
             except Exception:
                 pass
             ax.scatter(lon_p, lat_p, s=6, alpha=0.25, c="#9ecae1")
         if ell.get("ok"):
-            ax.scatter([ell["centroid_lon"]], [ell["centroid_lat"]], c="#E45756", s=40, marker="x")
+            ax.scatter([ell["centroid_lon"]], [ell["centroid_lat"]], c=ACCENT_LINE, s=40, marker="x")
         clat = pd.to_numeric(sub["クリニック緯度"], errors="coerce").dropna()
         clon = pd.to_numeric(sub["クリニック経度"], errors="coerce").dropna()
         if len(clat):
             ax.scatter([clon.iloc[0]], [clat.iloc[0]], c=GATE_BASE, s=50, marker="^", label="クリニック")
-        ax.scatter([PHARMACY_LON], [PHARMACY_LAT], c="#0f6a6a", s=50, marker="s")
+        ax.scatter([PHARMACY_LON], [PHARMACY_LAT], c=STORE, s=50, marker="s")
         med = d_road.median() if d_road.notna().any() else np.nan
         ax.set_title(f"{r['クリニック名'][:18]}\nN={int(r['件数'])} / 中央道路{med:.2f}km", fontsize=9)
         plain_map_axes(ax, gaz, max_labels=5, within_km=2.5)
@@ -477,13 +477,13 @@ def competitor_pressure(mesh: pd.DataFrame, comp: pd.DataFrame, gaz: pd.DataFram
     fig, axes = plt.subplots(1, 2, figsize=(11, 4.8))
     ax = axes[0]
     sc = ax.scatter(out["中心経度"], out["中心緯度"], c=out["競合数_1km"], s=35, cmap="Reds")
-    ax.scatter([PHARMACY_LON], [PHARMACY_LAT], c="#0f6a6a", marker="*", s=90)
+    ax.scatter([PHARMACY_LON], [PHARMACY_LAT], c=STORE, marker="*", s=90)
     fig.colorbar(sc, ax=ax, label="1km内競合数")
     ax.set_title("メッシュ別 競合密度（1km）")
     plain_map_axes(ax, gaz, max_labels=10)
     ax = axes[1]
     sc = ax.scatter(out["中心経度"], out["中心緯度"], c=out["最近隣競合_km"], s=35, cmap="Blues_r")
-    ax.scatter([PHARMACY_LON], [PHARMACY_LAT], c="#0f6a6a", marker="*", s=90)
+    ax.scatter([PHARMACY_LON], [PHARMACY_LAT], c=STORE, marker="*", s=90)
     fig.colorbar(sc, ax=ax, label="最近隣競合km")
     ax.set_title("メッシュ別 最近隣競合距離")
     plain_map_axes(ax, gaz, max_labels=10)
@@ -517,7 +517,7 @@ def plain_catchment_stats(mesh2: pd.DataFrame, comp: pd.DataFrame, pm: pd.DataFr
 
     fig, ax = plt.subplots(figsize=(10, 4.4))
     vals = by_band.values * 100
-    colors = ["#0f7c74" if b <= 1.0 else "#9aa4b1" for b in DISTANCE_BANDS[1:]]
+    colors = [NEAR if b <= 1.0 else GREY for b in DISTANCE_BANDS[1:]]
     ax.bar(labels, vals, color=colors)
     for i, v in enumerate(vals):
         ax.text(i, v, f"{v:.1f}%", ha="center", va="bottom", fontsize=10)
@@ -641,7 +641,7 @@ def folium_map(catch: pd.DataFrame, mesh_rate: pd.DataFrame, comp: pd.DataFrame)
         folium.CircleMarker(
             [float(r["中心緯度"]), float(r["中心経度"])],
             radius=max(3, min(18, float(r["来局ユニーク"]) ** 0.5)),
-            color="#0f6a6a",
+            color=STORE,
             fill=True,
             fill_opacity=0.35,
             popup=f"mesh {r['メッシュコード']}<br>来局率={r['来局率']:.4f}<br>ユニーク={int(r['来局ユニーク'])}",

@@ -22,7 +22,10 @@ export function themeColors() {
     gateBase: cssVar("--gate-base", "#e39a6b"),
     nongate: cssVar("--nongate", "#7aa6cc"),
     nongateBase: cssVar("--nongate-base", "#7aa6cc"),
-    accent: cssVar("--accent", "#0f7c74"),
+    // チャート補助色は UI の --accent（テーマ色）と分離し --near を使う
+    accent: cssVar("--near", "#5f9e96"),
+    store: cssVar("--store", "#1f6e4d"),
+    near: cssVar("--near", "#5f9e96"),
     ink: cssVar("--ink", "#1b2430"),
     muted: cssVar("--muted", "#5b6776"),
     line: cssVar("--line", "#e1e6eb"),

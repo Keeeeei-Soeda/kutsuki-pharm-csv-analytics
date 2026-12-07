@@ -20,7 +20,7 @@ from sklearn.preprocessing import StandardScaler
 from src.axis import AXIS_OTHER, AXIS_TOP2, axis_from_clinic_id
 from src.io import PHARMACY_NAME, PROCESSED_DIR, ROOT, SEED, ensure_dirs, read_csv, FIGURES_DIR, REPORTS_DIR, DOCS_DIR
 from src.kpi import save_page_summary
-from src.viz.color_tokens import GATE_BASE, NONGATE_BASE
+from src.viz.color_tokens import DEPT_SERIES, GATE_BASE, GATE_LIGHT, NEAR, NONGATE_BASE, NONGATE_LIGHT
 from src.viz.html_report import HtmlReport
 
 FIGURES = FIGURES_DIR
@@ -254,7 +254,7 @@ def first_retention_logit(vh: pd.DataFrame, patients: pd.DataFrame) -> Dict:
     ax = axes[1]
     keys = ["log距離", "年齢", "非門前", "上位門前クリニック"]
     sub = coef.loc[[k for k in keys if k in coef.index]]
-    ax.barh(sub.index, sub["OR"], color="#0f6a6a")
+    ax.barh(sub.index, sub["OR"], color=NEAR)
     ax.axvline(1, color="#333", lw=1)
     ax.set_xlabel("オッズ比")
     ax.set_title("90日定着ロジスティック OR（相関）")
@@ -317,7 +317,7 @@ def visit_interval_survival(vh: pd.DataFrame, patients: pd.DataFrame) -> Dict:
     km = KaplanMeierFitter()
     fig, axes = plt.subplots(1, 2, figsize=(11, 4.5))
     ax = axes[0]
-    for label, color in [(AXIS_TOP2, GATE_BASE), (AXIS_OTHER, NONGATE_BASE)]:
+    for label, color in [(AXIS_TOP2, GATE_LIGHT), (AXIS_OTHER, NONGATE_LIGHT)]:
         sub = obs.loc[obs["初回軸"] == label, "間隔日"].dropna()
         if len(sub) < 30:
             continue
@@ -330,7 +330,7 @@ def visit_interval_survival(vh: pd.DataFrame, patients: pd.DataFrame) -> Dict:
     # histogram peaks
     ax = axes[1]
     clipped = obs["間隔日"].clip(upper=180)
-    ax.hist(clipped, bins=60, color="#0f6a6a", alpha=0.85)
+    ax.hist(clipped, bins=60, color=NEAR, alpha=0.85)
     for mark, name in [(28, "28日"), (56, "56日"), (84, "84日")]:
         ax.axvline(mark, color=GATE_BASE, ls="--", lw=1, label=name if mark == 28 else None)
     ax.set_title("再来間隔ヒストグラム（180日でクリップ）")
@@ -405,7 +405,7 @@ def ltv_empirical(patients: pd.DataFrame, survival_med_gap: float) -> Dict:
     )
 
     fig, ax = plt.subplots(figsize=(8, 4.5))
-    for label, color in [(AXIS_TOP2, GATE_BASE), (AXIS_OTHER, NONGATE_BASE)]:
+    for label, color in [(AXIS_TOP2, GATE_LIGHT), (AXIS_OTHER, NONGATE_LIGHT)]:
         sub = p.loc[p["初回軸"] == label, "受診回数"].clip(upper=40)
         ax.hist(sub, bins=40, alpha=0.55, label=f"初回が{AXIS_PLAIN[label]}", color=color)
     ax.set_title(f"来局回数分布とLTV感度（粗利仮置き {margin:,.0f}円/回）\nLTV=来局回数×粗利。打ち切りあり＝下限寄り")
@@ -468,7 +468,7 @@ def multilevel_visits(patients: pd.DataFrame) -> Dict:
         _setup_font()
         fig, ax = plt.subplots(figsize=(8, 5))
         plot_df = top.iloc[::-1]
-        ax.barh(plot_df["クリニック名"].astype(str).str[:18], plot_df["RE"], color=NONGATE_BASE)
+        ax.barh(plot_df["クリニック名"].astype(str).str[:18], plot_df["RE"], color=NONGATE_LIGHT)
         ax.axvline(0, color="#333", lw=1)
         ax.set_title(f"初回クリニックのランダム切片（log来局） ICC≈{icc:.3f}\n正＝そのクリニック経由患者の来局が多い")
         fig.tight_layout()
@@ -516,9 +516,7 @@ def cluster_patients(patients: pd.DataFrame) -> Dict:
     pd.DataFrame(scores).to_csv(PROCESSED_DIR / "phase4_cluster_silhouette.csv", index=False, encoding="utf-8-sig")
 
     fig, ax = plt.subplots(figsize=(8, 4.8))
-    from src.viz.color_tokens import GATE_LIGHT, NONGATE_LIGHT
-
-    palette = [GATE_LIGHT, NONGATE_LIGHT, "#9aa5b1", "#b8b0a0", "#8fbf7a", "#d4a06a"]
+    palette = list(DEPT_SERIES[:6])
     for i, (c, r) in enumerate(summary.iterrows()):
         sub = d.loc[d["クラスタ"] == c]
         ax.scatter(

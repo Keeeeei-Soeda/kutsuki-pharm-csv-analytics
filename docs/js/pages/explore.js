@@ -322,6 +322,7 @@ function renderDepts() {
   const { map, suppressed } = deptRanking(DATA, f);
   const narrow = isNarrow(canvas);
   const rows = rankedList(map, DATA.dims.dept_order).reverse();
+  const deptColors = themeColors().depts;
   const chart = renderChart(canvas, {
     grid: { left: 8, right: 64, top: 16, bottom: 8, containLabel: true },
     xAxis: { type: "value", name: "枚", splitNumber: narrow ? 3 : 5 },
@@ -329,7 +330,11 @@ function renderDepts() {
     series: [
       {
         type: "bar",
-        data: rows.map((r) => ({ value: r.n, dept: r.key, itemStyle: { color: themeColors().gate } })),
+        data: rows.map((r, i) => ({
+          value: r.n,
+          dept: r.key,
+          itemStyle: { color: deptColors[i % deptColors.length] },
+        })),
         label: { show: true, position: "right", formatter: (p) => fmt(p.value) },
       },
     ],

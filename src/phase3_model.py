@@ -38,7 +38,7 @@ from src.models.simulator import (
     tornado_sensitivities,
 )
 from src.phase2_catchment import plain_map_axes, town_gazetteer
-from src.viz.color_tokens import GATE_BASE, NONGATE_BASE
+from src.viz.color_tokens import GATE_BASE, GATE_LIGHT, NEAR, NONGATE_BASE, NONGATE_LIGHT, STORE
 from src.viz.html_report import HtmlReport
 
 FIGURES = FIGURES_DIR
@@ -236,7 +236,7 @@ def fit_visit_rate_glm(pv: pd.DataFrame) -> Dict:
         elif f"age_{a}" in model.params:
             rel.append((a, float(np.exp(model.params[f"age_{a}"]))))
     rdf = pd.DataFrame(rel, columns=["年齢階級", "相対オッズ"])
-    rdf.plot(x="年齢階級", y="相対オッズ", kind="bar", ax=ax, legend=False, color=GATE_BASE)
+    rdf.plot(x="年齢階級", y="相対オッズ", kind="bar", ax=ax, legend=False, color=GATE_LIGHT)
     ax.set_title(f"年齢階級FE（基準={base_age}）")
     ax.tick_params(axis="x", rotation=45)
     fig.suptitle(f"{PHARMACY_NAME} 集計来局率モデル（自店来局÷住基人口）", y=1.02)
@@ -439,7 +439,7 @@ def clinic_choice_clogit(vt: pd.DataFrame, cm: pd.DataFrame, radius_km: float = 
     # figure
     fig, ax = plt.subplots(figsize=(6, 4))
     labs = ["距離km", "門前", "log標榜数"]
-    ax.barh(labs, theta, xerr=se, color=[NONGATE_BASE, GATE_BASE, "#0f6a6a"], alpha=0.85)
+    ax.barh(labs, theta, xerr=se, color=[NONGATE_LIGHT, GATE_LIGHT, NEAR], alpha=0.85)
     ax.axvline(0, color="#333", lw=1)
     ax.set_title(
         f"クリニック選択 条件付きロジット（半径{radius_km}km）\n"
@@ -473,7 +473,7 @@ def run_huff(mesh_rate: pd.DataFrame, comp: pd.DataFrame, gaz: pd.DataFrame) -> 
     ax.set_title(f"Huff 距離減衰の強さの探索（最良={best['lambda']}）")
     ax = axes[1]
     sc = ax.scatter(pred["中心経度"], pred["中心緯度"], c=pred["残差"], s=35, cmap="coolwarm")
-    ax.scatter([PHARMACY_LON], [PHARMACY_LAT], c="#0f6a6a", marker="*", s=90)
+    ax.scatter([PHARMACY_LON], [PHARMACY_LAT], c=STORE, marker="*", s=90)
     fig.colorbar(sc, ax=ax, label="来局率 - スケール済Huff")
     ax.set_title("Huff残差マップ（正=想定より取れている）\n注: 記述ベンチマーク。因果解釈しない")
     plain_map_axes(ax, gaz, max_labels=10)
@@ -523,7 +523,7 @@ def run_growth_sim(level: CurrentLevel) -> Dict:
     fig, axes = plt.subplots(1, 2, figsize=(12, 4.8))
     ax = axes[0]
     s = scen.loc[~scen["シナリオ"].str.startswith("参考")]
-    colors = ["#0f6a6a" if v else GATE_BASE for v in s["目標3,000到達"]]
+    colors = [NEAR if v else GATE_LIGHT for v in s["目標3,000到達"]]
     ax.barh(s["シナリオ"], s["予測月間件数"], color=colors)
     ax.axvline(level.recent_mean, color="#666", ls=":", label=f"現状（{level.period_label}平均）")
     ax.axvline(level.target, color=GATE_BASE, ls="--", label="目標3000")

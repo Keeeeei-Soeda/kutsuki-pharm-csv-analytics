@@ -24,7 +24,7 @@ import pandas as pd
 from src.axis import TOP2_IDS
 from src.io import PHARMACY_LAT, PHARMACY_LON, PHARMACY_NAME, PROCESSED_DIR, ROOT, ensure_dirs, read_csv, REPORTS_DIR, DOCS_DIR
 from src.specialty_taxonomy import build_specialty_map
-from src.viz.color_tokens import GATE_BASE, NONGATE_BASE
+from src.viz.color_tokens import GATE_BASE, NEAR, NONGATE_BASE, STORE
 from src.viz.html_report import FOOTER_NOTE
 from src.viz.sidebar import FONTS_LINK, PERIOD_LABEL, render_sidebar, sidebar_css, sidebar_js
 
@@ -231,7 +231,7 @@ def build(out_path: Path = REPORTS / "map.html") -> Path:
 <style>
 :root {{
   --bg: #f3f1eb; --surface: #fffcf7; --ink: #1c2430; --muted: #5c6675;
-  --line: #d9d2c5; --accent: #0f6a6a; --accent-2: {GATE_BASE};
+  --line: #d9d2c5; --accent: {NEAR}; --accent-2: {GATE_BASE};
   --gate-base: {GATE_BASE}; --gate: {GATE_BASE}; --nongate-base: {NONGATE_BASE}; --nongate: {NONGATE_BASE};
   --shadow: 0 10px 30px rgba(28,36,48,.08);
   --sans: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Segoe UI", sans-serif;
@@ -241,7 +241,7 @@ body {{ margin:0; font-family: var(--sans); color: var(--ink); background: var(-
 a {{ color: var(--accent); }}
 .wrap {{ max-width: 960px; margin: 0 auto; padding: 24px 20px 64px; }}
 .hero {{
-  background: linear-gradient(135deg,#103a3a 0%,#0f6a6a 55%,#2f6f9f 100%);
+  background: linear-gradient(135deg,#103a3a 0%,{STORE} 55%,{NONGATE_BASE} 100%);
   color:#f7fffe; border-radius:28px; padding:30px 32px 24px; box-shadow: var(--shadow);
 }}
 .hero .eyebrow {{ letter-spacing:.14em; text-transform:uppercase; font-size:12px; opacity:.85; }}

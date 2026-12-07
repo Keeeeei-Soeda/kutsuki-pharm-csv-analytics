@@ -29,7 +29,7 @@ from src.specialty_taxonomy import (
     build_specialty_map,
 )
 from src.kpi import save_page_summary
-from src.viz.color_tokens import GATE_BASE, NONGATE_BASE, NONGATE_LIGHT
+from src.viz.color_tokens import DEPT_SERIES, GREY, NEAR, NONGATE_LIGHT
 from src.viz.html_report import HtmlReport
 
 FIGURES = FIGURES_DIR
@@ -39,20 +39,22 @@ DOCS = DOCS_DIR
 MAX_STEP = 4  # 初回〜4回目
 UNKNOWN = "不明"
 
+# 診療科色は軸（隣の2院／それ以外）と意味を共有しない
+_DEPT = list(DEPT_SERIES)
 PALETTE = {
-    "内科": NONGATE_BASE,
-    "小児科": "#6aa84f",
-    "耳鼻咽喉科": GATE_BASE,
-    "皮膚科": "#b5651d",
-    "整形外科": "#7b5ea7",
-    "眼科": "#0f8a8a",
-    "精神科": "#8a6d3b",
-    "産婦人科": "#c0587e",
-    "外科": "#5c6675",
-    "泌尿器科": "#3f7d6d",
-    "歯科": "#9a8f7c",
-    "リハビリテーション科": "#88a0b5",
-    "その他": "#b9b1a2",
+    "内科": _DEPT[0],
+    "小児科": _DEPT[1],
+    "耳鼻咽喉科": _DEPT[2],
+    "皮膚科": _DEPT[3],
+    "整形外科": _DEPT[4],
+    "眼科": _DEPT[5],
+    "精神科": _DEPT[6],
+    "産婦人科": _DEPT[7],
+    "外科": _DEPT[8],
+    "泌尿器科": _DEPT[9],
+    "歯科": _DEPT[10],
+    "リハビリテーション科": _DEPT[11] if len(_DEPT) > 11 else GREY,
+    "その他": GREY,
     UNKNOWN: "#d9d2c5",
 }
 
@@ -217,9 +219,9 @@ def fig_repeat_rate(pairs: pd.DataFrame, labels: List[str]) -> Tuple[Path, pd.Da
 
     fig, ax = plt.subplots(figsize=(9.5, 5.2))
     y = np.arange(len(tbl))
-    ax.barh(y, tbl["同一科リピート率"], color="#0f6a6a", label="次も同じ科")
+    ax.barh(y, tbl["同一科リピート率"], color=NEAR, label="次も同じ科")
     ax.barh(
-        y, tbl["診療科変更率"], left=tbl["同一科リピート率"], color="#9aa5b1", label="次は別の科"
+        y, tbl["診療科変更率"], left=tbl["同一科リピート率"], color=GREY, label="次は別の科"
     )
     ax.set_yticks(y)
     ax.set_yticklabels([f"{r.診療科}（{r.N:,}件）" for r in tbl.itertuples()], fontsize=9)
@@ -247,7 +249,7 @@ def fig_acute_to_chronic(wide: pd.DataFrame, spread: Dict[str, object]) -> Path:
     tbl = pd.DataFrame([r for r in spread["by_first"] if r["区分"] != "初回から内科系（参考）"])
     fig, ax = plt.subplots(figsize=(9.5, 5.0))
     y = np.arange(len(tbl))
-    ax.barh(y, tbl["内科到達率"], color=["#8a939e" if a else NONGATE_LIGHT for a in tbl["急性期"]])
+    ax.barh(y, tbl["内科到達率"], color=[GREY if a else NONGATE_LIGHT for a in tbl["急性期"]])
     ax.set_yticks(y)
     ax.set_yticklabels([f"{r.初回診療科}（{r.N:,}人）" for r in tbl.itertuples()], fontsize=9)
     ax.invert_yaxis()

@@ -14,12 +14,18 @@ import matplotlib.pyplot as plt
 from cycler import cycler
 
 from src.viz.color_tokens import (
+    ACCENT_LINE,
+    DEPT_SERIES,
+    FAR,
     GATE,
     GATE_BASE,
     GATE_LIGHT,
+    GREY,
+    NEAR,
     NONGATE,
     NONGATE_BASE,
     NONGATE_LIGHT,
+    STORE,
 )
 from src.viz.sidebar import THEME
 
@@ -31,6 +37,11 @@ __all__ = [
     "NONGATE",
     "NONGATE_BASE",
     "NONGATE_LIGHT",
+    "STORE",
+    "NEAR",
+    "FAR",
+    "GREY",
+    "ACCENT_LINE",
     "PAL",
     "apply_figure_style",
 ]
@@ -46,10 +57,10 @@ class FigurePalette:
     target: str
     primary: str
     secondary: str
-    teal: str
     near: str
     far: str
     faint: str
+    store: str
     gate_bar: str
     nongate_bar: str
     series: Tuple[str, ...]
@@ -63,31 +74,20 @@ _PALETTES = {
     "a": FigurePalette(
         ink="#1b2430",
         note="#5b6776",
-        grey="#9aa4b1",
+        grey=GREY,
         grey_line="#888888",
-        accent="#E45756",
+        accent=ACCENT_LINE,
         target="#b4540a",
         primary=NONGATE_LIGHT,
         secondary=GATE_LIGHT,
-        teal="#0f6a6a",
-        near="#0f7c74",
-        far="#8a94a3",
+        near=NEAR,
+        far=FAR,
         faint="#9ecae1",
+        store=STORE,
         gate_bar=GATE_LIGHT,
         nongate_bar=NONGATE_LIGHT,
-        series=(NONGATE_LIGHT, GATE_LIGHT, "#54A24B", "#B279A2"),
-        categorical=(
-            "#1f77b4",
-            "#ff7f0e",
-            "#2ca02c",
-            "#d62728",
-            "#9467bd",
-            "#8c564b",
-            "#e377c2",
-            "#7f7f7f",
-            "#bcbd22",
-            "#17becf",
-        ),
+        series=(NONGATE_LIGHT, GATE_LIGHT) + DEPT_SERIES[:2],
+        categorical=DEPT_SERIES,
         fonts=_FALLBACK_FONTS,
     ),
     "d": FigurePalette(
@@ -95,27 +95,18 @@ _PALETTES = {
         note="#6b5a52",
         grey="#cbbdb3",
         grey_line="#a8978c",
-        accent="#c4472b",
+        accent=ACCENT_LINE,
         target=GATE_BASE,
         primary="#7d8fa8",
         secondary="#d9a066",
-        teal="#4f8a7c",
-        near="#4f8a7c",
-        far="#b5a69c",
+        near=NEAR,
+        far=FAR,
         faint="#d9cfe6",
+        store=STORE,
         gate_bar=GATE_LIGHT,
         nongate_bar=NONGATE_LIGHT,
-        series=("#7d8fa8", "#d9a066", "#8fb39a", "#a993b8"),
-        categorical=(
-            "#6f86a6",
-            "#d99a5b",
-            "#6fa58a",
-            "#b07fa8",
-            "#c9a24a",
-            "#8a7166",
-            "#5f9fb0",
-            "#a8978c",
-        ),
+        series=(NONGATE_LIGHT, GATE_LIGHT) + DEPT_SERIES[:2],
+        categorical=DEPT_SERIES,
         fonts=("Zen Maru Gothic", "Hiragino Maru Gothic ProN", "Hiragino Maru Gothic Pro")
         + _FALLBACK_FONTS,
     ),

@@ -12,6 +12,7 @@ import numpy as np
 import pandas as pd
 
 from src.corrections import gate_distance_km
+from src.viz.color_tokens import ACCENT_LINE, GATE_LIGHT, NONGATE_BASE, NONGATE_LIGHT
 from src.io import PHARMACY_LAT, PHARMACY_LON, PHARMACY_NAME, PROCESSED_DIR, ROOT, ensure_dirs, read_csv, FIGURES_DIR, REPORTS_DIR
 
 FIGURES = FIGURES_DIR
@@ -86,7 +87,7 @@ def phase1_gate_stats() -> dict:
     summary.to_csv(PROCESSED_DIR / "gate_stratified_summary.csv", index=False, encoding="utf-8-sig")
 
     fig, ax = plt.subplots(figsize=(10, 4.5))
-    monthly.plot(kind="bar", stacked=True, ax=ax, color=["#F58518", "#4C78A8"], width=0.85)
+    monthly.plot(kind="bar", stacked=True, ax=ax, color=[GATE_LIGHT, NONGATE_LIGHT], width=0.85)
     ax.set_title(
         f"門前型 vs 非門前型の月別受診件数\n{PHARMACY_NAME} / N={n:,} "
         f"（門前型 {gate_n:,}={gate_n/n:.1%} / 非門前 {non_gate_n:,}={non_gate_n/n:.1%}）"
@@ -236,7 +237,7 @@ def visit_rate_and_decay() -> Path:
     # plot region scatter + band curve
     fig, axes = plt.subplots(1, 2, figsize=(11, 4.5))
     ax = axes[0]
-    ax.scatter(merged["道路距離_km"], merged["来局率"] * 1000, s=18, alpha=0.6, c="#4C78A8")
+    ax.scatter(merged["道路距離_km"], merged["来局率"] * 1000, s=18, alpha=0.6, c=NONGATE_BASE)
     # log-distance simple fit for visual
     x = merged["道路距離_km"].values
     y = merged["来局率"].values
@@ -245,7 +246,7 @@ def visit_rate_and_decay() -> Path:
         coef = np.polyfit(np.log(x[mask]), np.log(y[mask]), 1)
         xs = np.linspace(max(x[mask].min(), 0.05), x[mask].max(), 100)
         ys = np.exp(coef[1] + coef[0] * np.log(xs))
-        ax.plot(xs, ys * 1000, color="#E45756", label=f"log-log傾き={coef[0]:.2f}")
+        ax.plot(xs, ys * 1000, color=ACCENT_LINE, label=f"log-log傾き={coef[0]:.2f}")
         ax.legend()
     ax.set_xlabel("地域中央値 患者→薬局 道路km（自店患者）")
     ax.set_ylabel("来局率 ×1000（2026・地域合計）")

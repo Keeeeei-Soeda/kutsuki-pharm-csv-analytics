@@ -9,7 +9,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Iterable, Iterator, List, Optional, Sequence, Union
 
-from src.viz.color_tokens import GATE_BASE, GATE_LIGHT, NONGATE_BASE, NONGATE_LIGHT
+from src.viz.color_tokens import GATE_BASE, GATE_LIGHT, NEAR, NONGATE_BASE, NONGATE_LIGHT, STORE
 from src.viz.explore_assets import MODEL_FIGURES, chart_markup, explore_script_tags
 from src.viz.sidebar import (
     FONTS_LINK,
@@ -40,12 +40,14 @@ CSS = """
   --ink: #1c2430;
   --muted: #5c6675;
   --line: #d9d2c5;
-  --accent: #0f6a6a;
+  --accent: __NEAR__;
   --accent-2: __GATE_BASE__;
   --gate-base: __GATE_BASE__;
   --gate: __GATE_LIGHT__;
   --nongate-base: __NONGATE_BASE__;
   --nongate: __NONGATE_LIGHT__;
+  --store: __STORE__;
+  --near: __NEAR__;
   --ok: #2f7d4a;
   --warn: #a15c12;
   --shadow: 0 10px 30px rgba(28, 36, 48, 0.08);
@@ -68,7 +70,7 @@ body {
 a { color: var(--accent); }
 .wrap { max-width: 1120px; margin: 0 auto; padding: 32px 20px 80px; }
 .hero {
-  background: linear-gradient(135deg, #103a3a 0%, #0f6a6a 55%, #2f6f9f 100%);
+  background: linear-gradient(135deg, #103a3a 0%, __STORE__ 55%, __NONGATE_BASE__ 100%);
   color: #f7fffe;
   border-radius: 28px;
   padding: 36px 36px 28px;
@@ -351,6 +353,8 @@ CSS = (
     .replace("__GATE_LIGHT__", GATE_LIGHT)
     .replace("__NONGATE_BASE__", NONGATE_BASE)
     .replace("__NONGATE_LIGHT__", NONGATE_LIGHT)
+    .replace("__NEAR__", NEAR)
+    .replace("__STORE__", STORE)
 )
 
 

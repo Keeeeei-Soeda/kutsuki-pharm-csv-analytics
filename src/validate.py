@@ -15,6 +15,7 @@ import numpy as np
 import pandas as pd
 
 from src.corrections import gate_distance_km
+from src.viz.color_tokens import ACCENT_LINE, GATE_LIGHT, NONGATE_LIGHT
 from src.io import (
     PHARMACY_LAT,
     PHARMACY_LON,
@@ -511,8 +512,8 @@ def plot_monthly(data: Dict[str, pd.DataFrame], stats: Dict[str, Any]) -> Path:
     stacked.columns = ["非門前型" if c is False else "門前型" for c in stacked.columns]
 
     fig, ax = plt.subplots(figsize=(10, 4.5))
-    stacked.plot(kind="bar", stacked=True, ax=ax, color=["#4C78A8", "#F58518"], width=0.85)
-    ax.axhline(1800, color="#E45756", ls="--", lw=1.2, label="依頼書 1,800")
+    stacked.plot(kind="bar", stacked=True, ax=ax, color=[NONGATE_LIGHT, GATE_LIGHT], width=0.85)
+    ax.axhline(1800, color=ACCENT_LINE, ls="--", lw=1.2, label="依頼書 1,800")
     ax.axhline(stats["monthly_mean"], color="#54A24B", ls=":", lw=1.2, label=f"実測平均 {stats['monthly_mean']:.0f}")
     ax.set_title(f"{PHARMACY_NAME} 月別受診件数（門前型/非門前型）\n期間 2024-09〜2026-07 / N={len(vt):,}")
     ax.set_xlabel("年月")

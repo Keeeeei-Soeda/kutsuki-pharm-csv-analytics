@@ -48,9 +48,7 @@ ITS_START = pd.Timestamp("2024-12-01")
 ITS_START_ALT = pd.Timestamp("2025-01-01")
 EXCEL_MONTHS = pd.period_range("2024-09", periods=24, freq="M")
 
-from src.viz.color_tokens import GATE_BASE as COLOR_GATE, NONGATE_BASE as COLOR_NONGATE
-
-COLOR_NEAR = "#0f7c74"
+from src.viz.color_tokens import GATE_BASE as COLOR_GATE, NEAR as COLOR_NEAR, NONGATE_BASE as COLOR_NONGATE
 COLOR_FAR = "#8a94a3"
 COLOR_EVENT = "#b4540a"
 
