@@ -20,14 +20,13 @@ from statsmodels.tsa.seasonal import STL
 from src.axis import AXIS_OTHER, AXIS_PLAIN, AXIS_TOP2, AXIS_UNKNOWN, axis_from_clinic_id
 from src.corrections import gate_distance_km, is_gate_flag
 from src.io import PHARMACY_NAME, PROCESSED_DIR, ROOT, SEED, ensure_dirs, read_csv, FIGURES_DIR, REPORTS_DIR
+from src.viz.color_tokens import GATE_BASE as COLOR_GATE, NONGATE_BASE as COLOR_NONGATE
 
 GATE_KM = gate_distance_km()
 
 FIGURES = FIGURES_DIR
 REPORTS = REPORTS_DIR
 NON_GATE = ["患者近接型", "経由型", "遠隔型"]
-COLOR_GATE = "#c45c26"
-COLOR_NONGATE = "#2f6f9f"
 
 
 def _setup_font() -> None:

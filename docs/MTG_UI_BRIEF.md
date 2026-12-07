@@ -153,7 +153,7 @@ A → B → C の順に着手する。各タスクの完了後に、0-3 の確�
 ### U-6. グラフの色を淡くする（明度を上げる）
 
 **現状**
-- `--gate #c45c26`（橙）、`--nongate #2f6f9f`（青）。
+- `--gate` / `--gate-base`（橙）、`--nongate` / `--nongate-base`（青）。正本は `src/viz/color_tokens.py`。
 - `_theme_d.css` には「門前・非門前の色は上書きしない」とコメントがある。
 
 **変更**

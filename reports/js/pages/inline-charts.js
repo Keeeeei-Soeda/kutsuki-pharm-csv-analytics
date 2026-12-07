@@ -118,7 +118,10 @@ function drawMonthly(canvas, spec) {
   renderEventList(canvas, marks.list);
 }
 
-let topShareN = 2;
+/** 外販版では 5 に差し替え可能（C4）。くつき薬局専用の初期値は 2。 */
+export const DEFAULT_TOP_N = 2;
+const TOP_N_CHOICES = [1, 2, 3, 5];
+let topShareN = DEFAULT_TOP_N;
 
 function updateTopShareNote() {
   const note = document.getElementById("top-share-note");
@@ -127,19 +130,31 @@ function updateTopShareNote() {
   const f = getFilters();
   const { map } = clinicRanking(DATA, f);
   const total = [...map.values()].reduce((x, y) => x + y, 0);
-  const rows = rankedList(map, DATA.dims.clinic_order).slice(0, topShareN);
+  const ranked = rankedList(map, DATA.dims.clinic_order);
+  const n = Math.min(topShareN, ranked.length);
+  const rows = ranked.slice(0, n);
   const names = rows.map((r) => {
     const name = DATA.dims.clinics?.[r.key]?.name || r.key;
     return name.replace(/クリニック|病院|医院|診療所/g, "").slice(0, 8);
   });
   const share = total ? rows.reduce((s, r) => s + r.n, 0) / total : 0;
-  const namePart = names.length ? `（${names.join("・")}）` : "";
-  note.textContent = `上位${topShareN}院${namePart}で処方箋全体の${Math.round(share * 100)}%を占めています。`;
+  if (!rows.length) {
+    note.textContent = "表示できるクリニックがありません。";
+  } else if (n === 1) {
+    note.textContent = `上位1院（${names[0] || "—"}）で処方箋全体の${Math.round(share * 100)}%を占めています。`;
+  } else {
+    const namePart = names.length ? `（${names.join("・")}）` : "";
+    note.textContent = `上位${n}院${namePart}で処方箋全体の${Math.round(share * 100)}%を占めています。`;
+  }
   if (toggle && !toggle.dataset.ready) {
     toggle.dataset.ready = "1";
+    toggle.innerHTML = TOP_N_CHOICES.map(
+      (k) =>
+        `<button type="button" data-top-n="${k}"${k === DEFAULT_TOP_N ? ' class="is-on"' : ""}>上位${k}院</button>`
+    ).join("");
     toggle.querySelectorAll("[data-top-n]").forEach((btn) => {
       btn.addEventListener("click", () => {
-        topShareN = Number(btn.getAttribute("data-top-n")) || 2;
+        topShareN = Number(btn.getAttribute("data-top-n")) || DEFAULT_TOP_N;
         toggle.querySelectorAll("[data-top-n]").forEach((b) => b.classList.toggle("is-on", b === btn));
         updateTopShareNote();
       });

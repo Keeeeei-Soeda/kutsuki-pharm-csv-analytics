@@ -1,11 +1,18 @@
 /** 商圏マップ（Leaflet）。Google マップ版でも同じフィルタ／排他ロジックを使う想定。 */
 
+import { themeColors } from "../charts.js";
 import { getFilters, subscribe } from "../store.js";
 
-const GATE = "#c45c26";
-const NONGATE = "#2f6f9f";
 const STORE = "#1f6e4d";
 const COMP = "#6b7280";
+
+function gateColor() {
+  return themeColors().gateBase;
+}
+
+function nongateColor() {
+  return themeColors().nongateBase;
+}
 
 function $(id) {
   return document.getElementById(id);
@@ -118,7 +125,7 @@ function createLeafletEngine(D) {
       pane: "clinicsPane",
       radius: radiusFor(c.n, D.maxN),
       color: "#ffffff",
-      fillColor: c.gate ? GATE : NONGATE,
+      fillColor: c.gate ? gateColor() : nongateColor(),
       fillOpacity: 0.3,
       weight: 1,
     });
@@ -233,8 +240,8 @@ function createLeafletEngine(D) {
       m.setStyle({
         fillOpacity: dim ? 0.15 : highlight ? 0.75 : 0.3,
         weight: highlight ? 2.5 : 1,
-        color: highlight ? (c.gate ? GATE : NONGATE) : "#ffffff",
-        fillColor: c.gate ? GATE : NONGATE,
+        color: highlight ? (c.gate ? gateColor() : nongateColor()) : "#ffffff",
+        fillColor: c.gate ? gateColor() : nongateColor(),
       });
       if (highlight) bounds.push([c.lat, c.lon]);
     });
@@ -355,8 +362,8 @@ function createLeafletEngine(D) {
             return `<div class="legend-row"><span class="bubble bubble-size" style="width:${2 * r}px;height:${2 * r}px"></span><span class="num">${n.toLocaleString()}</span> 枚</div>`;
           })
           .join("") +
-        `<div class="legend-row"><span class="swatch-dot" style="background:${GATE}"></span>隣の2院</div>` +
-        `<div class="legend-row"><span class="swatch-dot" style="background:${NONGATE}"></span>それ以外の医院</div>` +
+        `<div class="legend-row"><span class="swatch-dot" style="background:${gateColor()}"></span>隣の2院</div>` +
+        `<div class="legend-row"><span class="swatch-dot" style="background:${nongateColor()}"></span>それ以外の医院</div>` +
         `<div class="legend-row"><span class="swatch" style="border:2px solid #c4472b;background:transparent"></span>配布候補</div>` +
         `<div class="legend-row"><span class="swatch dot" style="background:#1f6e4d;width:14px;height:14px;border:2px solid #fff;box-shadow:0 0 0 1px #1f6e4d"></span>自店</div>` +
         `<div class="legend-row"><span class="swatch ring"></span>競合薬局</div>`;

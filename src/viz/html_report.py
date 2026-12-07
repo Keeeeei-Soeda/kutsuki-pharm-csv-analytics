@@ -9,6 +9,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Iterable, Iterator, List, Optional, Sequence, Union
 
+from src.viz.color_tokens import GATE_BASE, GATE_LIGHT, NONGATE_BASE, NONGATE_LIGHT
 from src.viz.explore_assets import MODEL_FIGURES, chart_markup, explore_script_tags
 from src.viz.sidebar import (
     FONTS_LINK,
@@ -40,9 +41,11 @@ CSS = """
   --muted: #5c6675;
   --line: #d9d2c5;
   --accent: #0f6a6a;
-  --accent-2: #c45c26;
-  --gate: #c45c26;
-  --nongate: #2f6f9f;
+  --accent-2: __GATE_BASE__;
+  --gate-base: __GATE_BASE__;
+  --gate: __GATE_LIGHT__;
+  --nongate-base: __NONGATE_BASE__;
+  --nongate: __NONGATE_LIGHT__;
   --ok: #2f7d4a;
   --warn: #a15c12;
   --shadow: 0 10px 30px rgba(28, 36, 48, 0.08);
@@ -343,6 +346,12 @@ iframe.map {
 }
 
 """
+CSS = (
+    CSS.replace("__GATE_BASE__", GATE_BASE)
+    .replace("__GATE_LIGHT__", GATE_LIGHT)
+    .replace("__NONGATE_BASE__", NONGATE_BASE)
+    .replace("__NONGATE_LIGHT__", NONGATE_LIGHT)
+)
 
 
 def _esc(text: object) -> str:

@@ -16,6 +16,19 @@ import {
 import { monthsBetween, periodBounds } from "./aggregate.js";
 import { flashResults } from "./charts.js";
 
+/** 選択中の表示期間を日本語で短く書く（A4）。store の from/to だけを見る。 */
+export function formatSelectedPeriod(from, to) {
+  if (!from || !to) return "—";
+  const months = monthsBetween(from, to);
+  const n = months.length || 1;
+  const fy = Number(from.slice(0, 4));
+  const fm = Number(from.slice(5, 7));
+  const ty = Number(to.slice(0, 4));
+  const tm = Number(to.slice(5, 7));
+  if (n === 1 || from === to) return `${ty}年${tm}月`;
+  return `${fy}年${fm}月〜${ty}年${tm}月（${n}ヶ月）`;
+}
+
 const AXIS_LABEL = { 隣の2院: "隣の2院", それ以外: "それ以外の医院", 不明: "不明", 門前型: "隣の2院", 非門前型: "それ以外の医院" };
 
 let draft = null;
@@ -98,12 +111,19 @@ function formatPeriodLabel(from, to) {
   return `${fy}年${fm}月〜${ty}年${tm}月`;
 }
 
-function formatDataRangeLabel(dims) {
-  const { min, max } = periodBounds(dims);
-  if (!min || !max) return "データの範囲";
-  const a = `${Number(min.slice(0, 4))}年${Number(min.slice(5, 7))}月`;
-  const b = `${Number(max.slice(0, 4))}年${Number(max.slice(5, 7))}月`;
-  return `データの範囲 ${a}〜${b}`;
+function syncSidebarPeriod() {
+  const f = getFilters();
+  const label = formatSelectedPeriod(f.from, f.to);
+  const valueEl = document.getElementById("sb-period-value");
+  const host = document.getElementById("sb-period") || document.querySelector(".sb-period");
+  if (valueEl) {
+    valueEl.textContent = label;
+  } else if (host) {
+    host.innerHTML =
+      `<span class="sb-period-label">表示期間</span>` +
+      `<span class="sb-period-value" id="sb-period-value">${escapeHtml(label)}</span>`;
+  }
+  if (host) host.title = `いま選んでいる表示期間（${label}）`;
 }
 
 function pageWantsPeriodBar() {
@@ -263,11 +283,7 @@ function fillRoot(dims, params) {
   const distLabels = dims.dist_labels || {};
   const clinics = dims.clinic_order || [];
 
-  const sbPeriod = document.querySelector(".sb-period");
-  if (sbPeriod) {
-    sbPeriod.textContent = formatDataRangeLabel(dims);
-    sbPeriod.title = "このレポートに含まれるデータの全体期間";
-  }
+  syncSidebarPeriod();
 
   root.innerHTML = "";
   root.appendChild(
@@ -393,6 +409,7 @@ function syncForm(dims) {
     draft.to = f.to;
   }
   syncPeriodBar(dims);
+  syncSidebarPeriod();
   if (assume) {
     const a = getAssumptions();
     assume.querySelectorAll("[data-assume]").forEach((input) => {

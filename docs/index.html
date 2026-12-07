@@ -159,6 +159,15 @@
   }
   footer { margin-top: 36px; color: var(--muted); font-size: 12px; }
 /* === サイドバーシェル BEGIN === (templates/_sidebar.html と対) */
+/* color_tokens.py から注入 — hex の正本は src/viz/color_tokens.py */
+:root {
+  --accent-2: #c45c26;
+  --gate-base: #c45c26;
+  --gate: #e39a6b;
+  --nongate-base: #2f6f9f;
+  --nongate: #7aa6cc;
+}
+
 /* 旧・上部横並びナビは廃止 */
 .phase-nav { display: none !important; }
 
@@ -811,9 +820,8 @@ input[type="checkbox"], input[type="radio"], input[type="range"] { accent-color:
   --bad-soft: #ffe1dc;
   --ok: #1f6e4d;
 
-  /* 隣の2院（橙）／それ以外（青）。色相は維持し明度のみ上げる（U-6） */
-  --gate: #e39a6b;
-  --nongate: #7aa6cc;
+  /* 隣の2院／それ以外の色は src/viz/color_tokens.py から注入（--gate / --nongate / --gate-base） */
+  /* ここには hex を直書きしない */
 
   /* パステル（タイル用） */
   --mint: #e3f3ec;   --mint-ink: #1f5a40;
@@ -865,7 +873,22 @@ strong, b { font-weight: 700; }
   margin: 0 4px 14px;
   font-weight: 700;
   font-size: 12px;
-  line-height: 1.45;
+  line-height: 1.35;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.sb-period-label {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .04em;
+  opacity: .85;
+}
+.sb-period-value {
+  font-size: 15px;
+  font-weight: 900;
+  color: var(--ink);
+  line-height: 1.3;
 }
 .sb-heading { color: #7a6a60; letter-spacing: .04em; margin: 18px 14px 6px; }
 
@@ -1444,7 +1467,10 @@ details.expert h3 { margin-top: 24px; }
     </span>
   </a>
 
-  <p class="sb-period" title="全ページ共通のデータ期間">データの範囲 2024年9月〜2026年7月</p>
+  <p class="sb-period" title="いま選んでいる表示期間" id="sb-period">
+    <span class="sb-period-label">表示期間</span>
+    <span class="sb-period-value" id="sb-period-value">表示期間</span>
+  </p>
 
   <nav class="sb-nav" aria-label="Phase ナビゲーション">
     <ul class="sb-explore-nav">

@@ -38,6 +38,7 @@ from src.models.simulator import (
     tornado_sensitivities,
 )
 from src.phase2_catchment import plain_map_axes, town_gazetteer
+from src.viz.color_tokens import GATE_BASE, NONGATE_BASE
 from src.viz.html_report import HtmlReport
 
 FIGURES = FIGURES_DIR
@@ -234,7 +235,7 @@ def fit_visit_rate_glm(pv: pd.DataFrame) -> Dict:
         elif f"age_{a}" in model.params:
             rel.append((a, float(np.exp(model.params[f"age_{a}"]))))
     rdf = pd.DataFrame(rel, columns=["年齢階級", "相対オッズ"])
-    rdf.plot(x="年齢階級", y="相対オッズ", kind="bar", ax=ax, legend=False, color="#c45c26")
+    rdf.plot(x="年齢階級", y="相対オッズ", kind="bar", ax=ax, legend=False, color=GATE_BASE)
     ax.set_title(f"年齢階級FE（基準={base_age}）")
     ax.tick_params(axis="x", rotation=45)
     fig.suptitle(f"{PHARMACY_NAME} 集計来局率モデル（自店来局÷住基人口）", y=1.02)
@@ -437,7 +438,7 @@ def clinic_choice_clogit(vt: pd.DataFrame, cm: pd.DataFrame, radius_km: float = 
     # figure
     fig, ax = plt.subplots(figsize=(6, 4))
     labs = ["距離km", "門前", "log標榜数"]
-    ax.barh(labs, theta, xerr=se, color=["#2f6f9f", "#c45c26", "#0f6a6a"], alpha=0.85)
+    ax.barh(labs, theta, xerr=se, color=[NONGATE_BASE, GATE_BASE, "#0f6a6a"], alpha=0.85)
     ax.axvline(0, color="#333", lw=1)
     ax.set_title(
         f"クリニック選択 条件付きロジット（半径{radius_km}km）\n"
@@ -521,10 +522,10 @@ def run_growth_sim(level: CurrentLevel) -> Dict:
     fig, axes = plt.subplots(1, 2, figsize=(12, 4.8))
     ax = axes[0]
     s = scen.loc[~scen["シナリオ"].str.startswith("参考")]
-    colors = ["#0f6a6a" if v else "#c45c26" for v in s["目標3,000到達"]]
+    colors = ["#0f6a6a" if v else GATE_BASE for v in s["目標3,000到達"]]
     ax.barh(s["シナリオ"], s["予測月間件数"], color=colors)
     ax.axvline(level.recent_mean, color="#666", ls=":", label=f"現状（{level.period_label}平均）")
-    ax.axvline(level.target, color="#c45c26", ls="--", label="目標3000")
+    ax.axvline(level.target, color=GATE_BASE, ls="--", label="目標3000")
     ax.set_xlabel("月間件数（一次近似）")
     ax.set_title("成長シナリオ（交互作用無視の感度）")
     ax.legend(fontsize=8)
@@ -532,7 +533,7 @@ def run_growth_sim(level: CurrentLevel) -> Dict:
     ax = axes[1]
     t = tornado.iloc[::-1]
     ax.hlines(t["レバー"], t["低"], t["高"], color="#2f6f9f", lw=6)
-    ax.axvline(t["ベース"].iloc[0], color="#c45c26", ls="--")
+    ax.axvline(t["ベース"].iloc[0], color=GATE_BASE, ls="--")
     ax.set_title("感度トルネード（各±10%）")
     ax.set_xlabel("月間件数")
     fig.tight_layout()

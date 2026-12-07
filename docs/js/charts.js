@@ -16,9 +16,12 @@ export function cssVar(name, fallback) {
 }
 
 export function themeColors() {
+  // フォールバックは LIGHT（棒塗り）。BASE の hex 正本は color_tokens.py のみ。
   return {
     gate: cssVar("--gate", "#e39a6b"),
+    gateBase: cssVar("--gate-base", "#e39a6b"),
     nongate: cssVar("--nongate", "#7aa6cc"),
+    nongateBase: cssVar("--nongate-base", "#7aa6cc"),
     accent: cssVar("--accent", "#0f7c74"),
     ink: cssVar("--ink", "#1b2430"),
     muted: cssVar("--muted", "#5b6776"),

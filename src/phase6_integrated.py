@@ -23,6 +23,7 @@ from src.models.simulator import (
     simulate_scenarios,
     tornado_sensitivities,
 )
+from src.viz.color_tokens import GATE_BASE
 from src.viz.html_report import HtmlReport
 
 FIGURES = FIGURES_DIR
@@ -179,7 +180,7 @@ def forecast_holdout(df: pd.DataFrame) -> Dict:
     best = metrics.iloc[0]["モデル"]
     ax.plot(valid_idx, preds[best], "o-", color="#0f6a6a", label=f"最良:{best}")
     ax.plot(valid_idx, preds["移動平均3"], "s--", color="#2f6f9f", alpha=0.8, label="移動平均3")
-    ax.plot(valid_idx, preds["前年同月"], "^--", color="#c45c26", alpha=0.8, label="前年同月")
+    ax.plot(valid_idx, preds["前年同月"], "^--", color=GATE_BASE, alpha=0.8, label="前年同月")
     ax.set_title(
         f"{PHARMACY_NAME} 月次件数 予測検証（学習〜{TRAIN_END} / 検証{VALID_START}〜）\n"
         f"最良 MAE={metrics.iloc[0]['MAE']:.1f} / MAPE={metrics.iloc[0]['MAPE%']:.1f}%"
@@ -325,7 +326,7 @@ def enhance_simulator_plot(level: CurrentLevel) -> Dict:
     y = np.arange(len(band_df))
     ax.hlines(y, band_df["p10"], band_df["p90"], color="#2f6f9f", lw=6, label="P10–P90")
     ax.plot(band_df["p50"], y, "o", color="#0f6a6a", label="中央値")
-    ax.axvline(inp.target_monthly, color="#c45c26", ls="--", label=f"目標{inp.target_monthly:,.0f}")
+    ax.axvline(inp.target_monthly, color=GATE_BASE, ls="--", label=f"目標{inp.target_monthly:,.0f}")
     ax.axvline(level.recent_mean, color="#888", ls=":", label=f"現状{level.recent_mean:,.0f}（{level.period_label}平均）")
     ax.set_yticks(y)
     ax.set_yticklabels(band_df["シナリオ"])

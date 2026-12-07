@@ -20,6 +20,7 @@ from sklearn.preprocessing import StandardScaler
 from src.axis import AXIS_OTHER, AXIS_TOP2, axis_from_clinic_id
 from src.io import PHARMACY_NAME, PROCESSED_DIR, ROOT, SEED, ensure_dirs, read_csv, FIGURES_DIR, REPORTS_DIR, DOCS_DIR
 from src.kpi import save_page_summary
+from src.viz.color_tokens import GATE_BASE, NONGATE_BASE
 from src.viz.html_report import HtmlReport
 
 FIGURES = FIGURES_DIR
@@ -316,7 +317,7 @@ def visit_interval_survival(vh: pd.DataFrame, patients: pd.DataFrame) -> Dict:
     km = KaplanMeierFitter()
     fig, axes = plt.subplots(1, 2, figsize=(11, 4.5))
     ax = axes[0]
-    for label, color in [(AXIS_TOP2, "#c45c26"), (AXIS_OTHER, "#2f6f9f")]:
+    for label, color in [(AXIS_TOP2, GATE_BASE), (AXIS_OTHER, NONGATE_BASE)]:
         sub = obs.loc[obs["初回軸"] == label, "間隔日"].dropna()
         if len(sub) < 30:
             continue
@@ -331,7 +332,7 @@ def visit_interval_survival(vh: pd.DataFrame, patients: pd.DataFrame) -> Dict:
     clipped = obs["間隔日"].clip(upper=180)
     ax.hist(clipped, bins=60, color="#0f6a6a", alpha=0.85)
     for mark, name in [(28, "28日"), (56, "56日"), (84, "84日")]:
-        ax.axvline(mark, color="#c45c26", ls="--", lw=1, label=name if mark == 28 else None)
+        ax.axvline(mark, color=GATE_BASE, ls="--", lw=1, label=name if mark == 28 else None)
     ax.set_title("再来間隔ヒストグラム（180日でクリップ）")
     ax.set_xlabel("日")
     ax.legend(["28/56/84日目安"])
@@ -404,7 +405,7 @@ def ltv_empirical(patients: pd.DataFrame, survival_med_gap: float) -> Dict:
     )
 
     fig, ax = plt.subplots(figsize=(8, 4.5))
-    for label, color in [(AXIS_TOP2, "#c45c26"), (AXIS_OTHER, "#2f6f9f")]:
+    for label, color in [(AXIS_TOP2, GATE_BASE), (AXIS_OTHER, NONGATE_BASE)]:
         sub = p.loc[p["初回軸"] == label, "受診回数"].clip(upper=40)
         ax.hist(sub, bins=40, alpha=0.55, label=f"初回が{AXIS_PLAIN[label]}", color=color)
     ax.set_title(f"来局回数分布とLTV感度（粗利仮置き {margin:,.0f}円/回）\nLTV=来局回数×粗利。打ち切りあり＝下限寄り")
@@ -467,7 +468,7 @@ def multilevel_visits(patients: pd.DataFrame) -> Dict:
         _setup_font()
         fig, ax = plt.subplots(figsize=(8, 5))
         plot_df = top.iloc[::-1]
-        ax.barh(plot_df["クリニック名"].astype(str).str[:18], plot_df["RE"], color="#2f6f9f")
+        ax.barh(plot_df["クリニック名"].astype(str).str[:18], plot_df["RE"], color=NONGATE_BASE)
         ax.axvline(0, color="#333", lw=1)
         ax.set_title(f"初回クリニックのランダム切片（log来局） ICC≈{icc:.3f}\n正＝そのクリニック経由患者の来局が多い")
         fig.tight_layout()
@@ -599,6 +600,20 @@ def _load_benchmarks() -> dict:
         return yaml.safe_load(f) or {}
 
 
+def miss_amount_ltv_gap(target_ltv: float, actual_ltv: float, count: int) -> float:
+    """A: （目標LTV − 実績LTV）× 人数。負なら0。円単位に丸める。"""
+    return float(round(max(0.0, float(target_ltv) - float(actual_ltv)) * int(count)))
+
+
+def miss_amount_retention_gap(
+    target_rate: float, actual_rate: float, count: int, ltv: float
+) -> float:
+    """B: （目標定着率 − 実定着率）× 人数 × LTV。負なら0。rate は 0〜1。円単位に丸める。"""
+    return float(
+        round(max(0.0, float(target_rate) - float(actual_rate)) * int(count) * float(ltv))
+    )
+
+
 def value_by_dept(patients: pd.DataFrame, vh: pd.DataFrame, ret: Dict) -> Dict:
     """診療科別の定着価値（売上ベース）。基準値は config/benchmarks.yaml。
 
@@ -641,6 +656,7 @@ def value_by_dept(patients: pd.DataFrame, vh: pd.DataFrame, ret: Dict) -> Dict:
     else:
         eligible["来局回数"] = 1.0
 
+    target_rate = float(bm.get("target_retention_rate", 0.55))
     rows = []
     for key, g in eligible.groupby("科キー"):
         cfg = depts_cfg.get(key) or default_cfg
@@ -651,7 +667,8 @@ def value_by_dept(patients: pd.DataFrame, vh: pd.DataFrame, ret: Dict) -> Dict:
         mean_v = float(g["来局回数"].mean()) if n else 0.0
         obs_sales = mean_v * unit
         gap = bench_ltv - obs_sales
-        miss = max(0.0, gap) * n
+        miss_a = miss_amount_ltv_gap(bench_ltv, obs_sales, n)
+        miss_b = miss_amount_retention_gap(target_rate, rate, n, bench_ltv)
         rows.append(
             {
                 "診療科": key,
@@ -662,10 +679,12 @@ def value_by_dept(patients: pd.DataFrame, vh: pd.DataFrame, ret: Dict) -> Dict:
                 "観測売上": obs_sales,
                 "基準LTV": bench_ltv,
                 "差分": gap,
-                "取りこぼし": miss,
+                "取りこぼしA": miss_a,
+                "取りこぼしB": miss_b,
+                "取りこぼし": miss_a,  # 既定は A
             }
         )
-    rows.sort(key=lambda r: -r["取りこぼし"])
+    rows.sort(key=lambda r: -r["取りこぼしA"])
     unit_map = {r["診療科"]: r["単価"] for r in rows}
     ltv_map = {r["診療科"]: r["基準LTV"] for r in rows}
     overall = {
@@ -676,16 +695,28 @@ def value_by_dept(patients: pd.DataFrame, vh: pd.DataFrame, ret: Dict) -> Dict:
         "観測売上": 0.0,
         "基準LTV": 0.0,
         "差分": 0.0,
-        "取りこぼし": sum(r["取りこぼし"] for r in rows),
+        "取りこぼしA": sum(r["取りこぼしA"] for r in rows),
+        "取りこぼしB": sum(r["取りこぼしB"] for r in rows),
+        "取りこぼし": 0.0,
+        "目標定着率": target_rate,
     }
     if overall["初回患者数"]:
         units = eligible["科キー"].map(unit_map).fillna(default_cfg["rx_unit_yen"])
         overall["観測売上"] = float((eligible["来局回数"] * units).mean())
         overall["基準LTV"] = float(eligible["科キー"].map(ltv_map).fillna(0).mean())
         overall["差分"] = overall["基準LTV"] - overall["観測売上"]
+        # 全体の A/B は人数加重ではなく行合計（上）と、全体集計の両方を用意
+        overall["取りこぼしA"] = miss_amount_ltv_gap(
+            overall["基準LTV"], overall["観測売上"], overall["初回患者数"]
+        )
+        overall["取りこぼしB"] = miss_amount_retention_gap(
+            target_rate, overall["再来率90"], overall["初回患者数"], overall["基準LTV"]
+        )
+    overall["取りこぼし"] = overall["取りこぼしA"]
     return {
         "provisional": bool(bm.get("provisional", True)),
-        "source_label": bm.get("source_label") or "基準値は仮置き",
+        "source_label": bm.get("source_label") or "仮の基準値で計算",
+        "target_retention_rate": target_rate,
         "rows": rows,
         "overall": overall,
     }
@@ -833,79 +864,139 @@ def write_reports(
 
     if value.get("rows"):
         ov = value["overall"]
-        src = value.get("source_label") or "基準値は仮置き"
+        src = value.get("source_label") or "仮の基準値で計算"
+        target_rate = float(value.get("target_retention_rate") or ov.get("目標定着率") or 0.55)
+        miss_a = float(ov.get("取りこぼしA") or ov.get("取りこぼし") or 0)
+        miss_b = float(ov.get("取りこぼしB") or 0)
+        tip_a = (
+            "A：LTV差分方式。（目標LTV − 実績LTV）× 人数。"
+            f"目標LTVは単価×年間来局×継続年数。いまの全体では目標約{ov.get('基準LTV', 0):,.0f}円・"
+            f"実績約{ov.get('観測売上', 0):,.0f}円・人数{ov.get('初回患者数', 0):,}人。"
+        )
+        tip_b = (
+            "B：定着率差方式。（目標定着率 − 実定着率）× 人数 × LTV。"
+            f"目標定着率は{target_rate:.0%}、実定着率は{ov.get('再来率90', 0):.0%}、"
+            f"LTVは約{ov.get('基準LTV', 0):,.0f}円。"
+        )
         rep.section("value", "定着の価値（売上でみる）")
         rep.paragraph(src)
         rep.add_html(
             '<div class="toolbar-row" id="value-tabs" role="tablist">'
             '<button type="button" data-value-tab="all" class="is-on">全体</button>'
             '<button type="button" data-value-tab="dept">診療科別</button>'
+            "</div>"
+            '<div class="toolbar-row" id="value-formula" role="group" aria-label="取りこぼしの計算方式">'
+            '<span class="sim-label">取りこぼしの計算</span>'
+            '<button type="button" data-miss-mode="a" class="is-on">A：LTV差分方式</button>'
+            '<button type="button" data-miss-mode="b">B：定着率差方式</button>'
+            f'<button type="button" class="info-tip" aria-label="計算式の説明" style="position:relative">'
+            f'<span aria-hidden="true">ⓘ</span>'
+            f'<span class="info-tip-pop" id="miss-formula-tip">{tip_a}<br><br>{tip_b}</span></button>'
             '<label class="sb-toggle" style="margin-left:auto">'
             '<input type="checkbox" id="value-sales-toggle" checked/>売上で表示</label>'
             "</div>"
+            f'<p class="caption" id="miss-mode-label">いまの表示：A：LTV差分方式</p>'
             '<div id="value-panel-all" class="value-panel">'
-            f'<p class="fig-point" data-sales-on>取りこぼし額の合計（目安）は約{ov["取りこぼし"]:,.0f}円です。'
+            f'<p class="fig-point" data-sales-on data-miss-a>'
+            f'取りこぼし額の合計（目安）は約{miss_a:,.0f}円です。'
             f'初回{ov["初回患者数"]:,}人・90日再来{ov["再来率90"]:.0%}・1人あたり来局{ov["来局回数"]:.1f}回。</p>'
+            f'<p class="fig-point" data-sales-on data-miss-b hidden>'
+            f'取りこぼし額の合計（目安）は約{miss_b:,.0f}円です。'
+            f'初回{ov["初回患者数"]:,}人・90日再来{ov["再来率90"]:.0%}・目標定着率{target_rate:.0%}。</p>'
             f'<p class="fig-point" data-sales-off hidden>回数ベース：初回{ov["初回患者数"]:,}人・90日再来{ov["再来率90"]:.0%}・'
             f'1人あたり来局{ov["来局回数"]:.1f}回（売上換算はオフ）。</p>'
             "</div>"
         )
-        dept_rows = [
-            [
-                r["診療科"],
-                f"{r['初回患者数']:,}",
-                f"{r['再来率90']:.0%}",
-                f"{r['来局回数']:.1f}",
-                f"{r['単価']:,.0f}",
-                f"{r['観測売上']:,.0f}",
-                f"{r['基準LTV']:,.0f}",
-                f"{r['差分']:,.0f}",
-                f"{r['取りこぼし']:,.0f}",
-            ]
-            for r in value["rows"]
-        ]
         rep.add_html('<div id="value-panel-dept" class="value-panel" hidden>')
-        rep.table(
-            [
-                "診療科",
-                "初回患者数",
-                "90日再来率",
-                "1人あたり来局回数",
-                "処方箋1枚あたり単価（円）",
-                "1人あたり売上（観測）",
-                "基準LTV",
-                "差分",
-                "取りこぼし額の合計",
-            ],
-            dept_rows,
-            numeric_cols=[1, 2, 3, 4, 5, 6, 7, 8],
+        # table() はエスケープするため、取りこぼし列は HTML を直接組み立てる
+        from src.viz.html_report import _esc as _he
+
+        head = [
+            "診療科",
+            "初回患者数",
+            "90日再来率",
+            "1人あたり来局回数",
+            "処方箋1枚あたり単価（円）",
+            "1人あたり売上（観測）",
+            "基準LTV",
+            "差分",
+            "取りこぼし額の合計",
+        ]
+        th_bits = []
+        for i, h in enumerate(head):
+            cls = ' class="num"' if i else ""
+            th_bits.append(f"<th{cls}>{_he(h)}</th>")
+        thead = "".join(th_bits)
+        body_rows = []
+        for r in value["rows"]:
+            cells = [
+                _he(r["診療科"]),
+                f'{r["初回患者数"]:,}',
+                f'{r["再来率90"]:.0%}',
+                f'{r["来局回数"]:.1f}',
+                f'{r["単価"]:,.0f}',
+                f'{r["観測売上"]:,.0f}',
+                f'{r["基準LTV"]:,.0f}',
+                f'{r["差分"]:,.0f}',
+                (
+                    f'<span data-miss-a>{r["取りこぼしA"]:,.0f}</span>'
+                    f'<span data-miss-b hidden>{r["取りこぼしB"]:,.0f}</span>'
+                ),
+            ]
+            td_bits = []
+            for i, c in enumerate(cells):
+                if i:
+                    td_bits.append(f'<td class="num">{c}</td>')
+                else:
+                    td_bits.append(f"<td>{c}</td>")
+            body_rows.append(f"<tr>{''.join(td_bits)}</tr>")
+        rep.add_html(
+            '<div class="card span-12 table-scroll" style="padding:0">'
+            f"<table><thead><tr>{thead}</tr></thead><tbody>{''.join(body_rows)}</tbody></table></div>"
         )
         rep.add_html("</div>")
         rep.paragraph(
-            "取りこぼし額＝（基準LTV − 1人あたり売上）× 人数。基準LTVは単価×年間来局回数×継続年数です。"
+            "Aは（目標LTV − 実績LTV）× 人数。Bは（目標定着率 − 実定着率）× 人数 × LTV。"
+            "どちらを採用するかは北川さんと決める試作です。"
             f"粗利の目安（1回{ltv['margin']:,.0f}円）は下の表に残しています。"
         )
         rep.add_html(
             "<script>(function(){"
-            "var tabs=document.getElementById('value-tabs');if(!tabs)return;"
+            "var tabs=document.getElementById('value-tabs');"
+            "var formula=document.getElementById('value-formula');"
             "var all=document.getElementById('value-panel-all');"
             "var dept=document.getElementById('value-panel-dept');"
             "var toggle=document.getElementById('value-sales-toggle');"
-            "function setSales(on){"
-            "document.querySelectorAll('[data-sales-on]').forEach(function(el){el.hidden=!on;});"
-            "document.querySelectorAll('[data-sales-off]').forEach(function(el){el.hidden=on;});"
-            "if(!dept)return;"
-            "var idx=[4,5,6,7,8];"
+            "var modeLabel=document.getElementById('miss-mode-label');"
+            "var mode='a';"
+            "function applyMode(){"
+            "document.querySelectorAll('[data-miss-a]').forEach(function(el){el.hidden=mode!=='a';});"
+            "document.querySelectorAll('[data-miss-b]').forEach(function(el){el.hidden=mode!=='b';});"
+            "if(formula){formula.querySelectorAll('[data-miss-mode]').forEach(function(b){"
+            "b.classList.toggle('is-on',b.getAttribute('data-miss-mode')===mode);});}"
+            "if(modeLabel){modeLabel.textContent=mode==='a'?'いまの表示：A：LTV差分方式':'いまの表示：B：定着率差方式';}"
+            "var salesOn=!toggle||toggle.checked;"
+            "document.querySelectorAll('[data-sales-on]').forEach(function(el){"
+            "var isA=el.hasAttribute('data-miss-a');var isB=el.hasAttribute('data-miss-b');"
+            "if(isA||isB){el.hidden=!(salesOn&&((isA&&mode==='a')||(isB&&mode==='b')));}"
+            "else{el.hidden=!salesOn;}"
+            "});"
+            "document.querySelectorAll('[data-sales-off]').forEach(function(el){el.hidden=salesOn;});"
+            "}"
+            "function setSales(on){if(toggle)toggle.checked=on;applyMode();"
+            "if(!dept)return;var idx=[4,5,6,7,8];"
             "dept.querySelectorAll('tr').forEach(function(tr){"
-            "idx.forEach(function(i){var c=tr.children[i];if(c)c.style.display=on?'':'none';});"
-            "});}"
-            "tabs.querySelectorAll('[data-value-tab]').forEach(function(btn){"
+            "idx.forEach(function(i){var c=tr.children[i];if(c)c.style.display=on?'':'none';});});}"
+            "if(tabs){tabs.querySelectorAll('[data-value-tab]').forEach(function(btn){"
             "btn.addEventListener('click',function(){"
             "tabs.querySelectorAll('[data-value-tab]').forEach(function(b){b.classList.toggle('is-on',b===btn);});"
             "var k=btn.getAttribute('data-value-tab');"
             "if(all)all.hidden=k!=='all';if(dept)dept.hidden=k!=='dept';"
-            "});});"
-            "if(toggle){toggle.addEventListener('change',function(){setSales(toggle.checked);});setSales(toggle.checked);}"
+            "});});}"
+            "if(formula){formula.querySelectorAll('[data-miss-mode]').forEach(function(btn){"
+            "btn.addEventListener('click',function(){mode=btn.getAttribute('data-miss-mode')||'a';applyMode();});});}"
+            "if(toggle){toggle.addEventListener('change',function(){setSales(toggle.checked);});}"
+            "setSales(true);"
             "})();</script>"
         )
 

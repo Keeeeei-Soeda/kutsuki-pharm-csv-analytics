@@ -20,7 +20,8 @@ PathLike = Union[str, Path]
 ROOT = Path(__file__).resolve().parents[2]
 TEMPLATES = ROOT / "templates"
 
-PERIOD_LABEL = "データの範囲 2024年9月〜2026年7月"
+# 左上は JS が選択中期間で上書きする（A4）。初期 HTML のプレースホルダ。
+PERIOD_LABEL = "表示期間"
 
 # --------------------------------------------------------------------------
 # テーマ（見た目）の切り替え
@@ -111,11 +112,14 @@ _END = "/* === サイドバーシェル END === */"
 
 
 def sidebar_css() -> str:
+    from src.viz.color_tokens import root_css
+
     body = "\n".join(
         _read(n).replace(_BEGIN, "").replace(_END, "").strip()
         for n in ("_sidebar.css", THEMES[THEME]["css"])
     )
-    return f"{_BEGIN}\n{body}\n{_END}"
+    # 色の正本は color_tokens.py。テーマ CSS より前に注入する。
+    return f"{_BEGIN}\n{root_css()}\n{body}\n{_END}"
 
 
 def sidebar_js() -> str:

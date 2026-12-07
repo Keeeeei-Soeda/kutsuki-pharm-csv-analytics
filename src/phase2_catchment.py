@@ -30,6 +30,7 @@ from src.io import (
     REPORTS_DIR,
 )
 from src.kpi import save_page_summary
+from src.viz.color_tokens import GATE_BASE
 from src.viz.html_report import HtmlReport
 
 FIGURES = FIGURES_DIR
@@ -236,7 +237,7 @@ def clinic_catchments(vt: pd.DataFrame, gaz: pd.DataFrame, min_visits: int = 100
         clat = pd.to_numeric(sub["クリニック緯度"], errors="coerce").dropna()
         clon = pd.to_numeric(sub["クリニック経度"], errors="coerce").dropna()
         if len(clat):
-            ax.scatter([clon.iloc[0]], [clat.iloc[0]], c="#c45c26", s=50, marker="^", label="クリニック")
+            ax.scatter([clon.iloc[0]], [clat.iloc[0]], c=GATE_BASE, s=50, marker="^", label="クリニック")
         ax.scatter([PHARMACY_LON], [PHARMACY_LAT], c="#0f6a6a", s=50, marker="s")
         med = d_road.median() if d_road.notna().any() else np.nan
         ax.set_title(f"{r['クリニック名'][:18]}\nN={int(r['件数'])} / 中央道路{med:.2f}km", fontsize=9)
@@ -406,7 +407,7 @@ def mesh_visit_rate(vt: pd.DataFrame, mesh: pd.DataFrame, gaz: pd.DataFrame) -> 
         cmap="viridis",
         alpha=0.85,
     )
-    ax.scatter([PHARMACY_LON], [PHARMACY_LAT], c="#c45c26", s=80, marker="*", label="薬局")
+    ax.scatter([PHARMACY_LON], [PHARMACY_LAT], c=GATE_BASE, s=80, marker="*", label="薬局")
     fig.colorbar(sc, ax=ax, label="人口1,000人あたりの来局者数")
     ax.set_title(
         f"メッシュ来局率（患者を最近傍メッシュへ割当）\nMoran's I≈{moran:.3f}（kNN=6・記述） Nメッシュ={n}"
@@ -618,7 +619,7 @@ def folium_map(catch: pd.DataFrame, mesh_rate: pd.DataFrame, comp: pd.DataFrame)
             folium.CircleMarker(
                 [r["重心緯度"], r["重心経度"]],
                 radius=6,
-                color="#c45c26",
+                color=GATE_BASE,
                 fill=True,
                 popup=f"{r['クリニック名']}<br>件数={r['件数']}<br>患者重心",
             ).add_to(m)
