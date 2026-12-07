@@ -627,9 +627,10 @@ def write_report(ev: pd.DataFrame, did: Dict, its: Dict, figs: Dict[str, Path],
         title="チラシや施策は効いたか",
         subtitle="これまでのチラシ配布や集客施策で、患者が増えたかを確かめます。",
         pharmacy=PHARMACY_NAME,
-        period="受診 2024-09-02 〜 2026-07-31",
+        period="全期間（2024年9月〜2026年7月）",
         eyebrow="Kutsuki DataBank / Phase 5",
         active_phase=5,
+        period_mode="full",
     )
     rep.add_kpi("評価した施策", f"{n_eval}件", f"チラシ{len(flyer)}・継続施策{n_eval - len(flyer)}",
                 compare=f"年表の{len(ev)}件のうち、効果を測れる時期と期間があったもの", tone="neutral")
@@ -659,12 +660,12 @@ def write_report(ev: pd.DataFrame, did: Dict, its: Dict, figs: Dict[str, Path],
     short_rows = []
     for row in plain_rows:
         note = str(row[3]) if len(row) > 3 else ""
-        short_rows.append(list(row[:3]) + [note[:20] + ("…" if len(note) > 20 else "")])
+        short_rows.append(list(row[:3]) + [note])
     rep.section("results", "施策ごとの結果")
     rep.table(["施策名", "時期", "結果", "ひとこと"], short_rows)
 
     rep.section("record", "施策の記録のしかた")
-    rep.paragraph("GitHub Pages からは書き込めません。配布したら、次の3つをメモし、config/events.yaml に転記します。")
+    rep.paragraph("施策を行ったら、配布日・町名・枚数・QRコードの有無を記録してください。記録表は担当者が反映します。")
     rep.table(
         ["書くこと", "例"],
         [
@@ -694,8 +695,8 @@ def write_report(ev: pd.DataFrame, did: Dict, its: Dict, figs: Dict[str, Path],
                 "LINEチラシ同封は春ポスティング2026と重なり分けられない。競合イベントは事後期間が短く推定対象外。",
                 aux_issue,
                 "新患＝初回受診日（新患フラグは不使用）。",
-                f"門前＝クリニックから直線{gate_distance_km() * 1000:.0f}m以内（北川氏指示 2026-09-30）。"
-                "この基準では門前が処方箋の約1%しかなく、継続施策の比較ITSは対照群（門前）が小さいため信頼区間が非常に広い。",
+                f"隣の2院の定義はクリニックから直線{gate_distance_km() * 1000:.0f}m以内（2026年9月30日に変更）。"
+                "距離基準だけだと対象が小さく、継続施策の比較ITSは対照群が小さいため信頼区間が広い。",
             ],
             kind="warn",
         )
