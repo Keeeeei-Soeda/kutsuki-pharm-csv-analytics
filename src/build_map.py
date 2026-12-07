@@ -216,7 +216,7 @@ def build(out_path: Path = REPORTS / "map.html") -> Path:
         ("notes-sec", "専門家向けの詳細"),
     ]
     sidebar = render_sidebar(
-        "map", toc, breadcrumb="Kutsuki DataBank / 地図", period=PERIOD_LABEL
+        "map", toc, breadcrumb="Kutsuki DataBank / 地図", period="全期間（2024年9月〜2026年7月）"
     )
 
     html = f"""<!DOCTYPE html>
@@ -288,7 +288,7 @@ ul {{ padding-left: 1.2rem; }}
 </style>
 {FONTS_LINK}
 </head>
-<body data-map="1">
+<body data-map="1" data-period="full">
 {sidebar}
 <main class="wrap" id="main">
   <header class="hero">
@@ -297,11 +297,11 @@ ul {{ padding-left: 1.2rem; }}
     <p>患者がどこに住み、どのクリニックから処方箋が来ているかを地図で見ます。</p>
     <div class="meta">
       <span class="chip">{PHARMACY_NAME}</span>
-      <span class="chip">{PERIOD_LABEL}</span>
+      <span class="chip">全期間</span>
       <span class="chip">データ：2026-07-31まで</span>
     </div>
   </header>
-  <details class="takeaway" aria-label="このページのまとめ">
+  <details class="takeaway" open aria-label="このページのまとめ">
     <summary class="tk-summary"><span class="tk-summary-label">結果を見る</span><span class="tk-tone-chip tone-chance">チャンス</span></summary>
     <div class="tk-body"><dl>
     <div class="tk-row"><dt>わかったこと</dt><dd>患者の半分以上は薬局から1km以内に住んでいる。1kmを超えると急に来なくなる。</dd></div>
@@ -327,7 +327,7 @@ ul {{ padding-left: 1.2rem; }}
         <strong style="font-size:13px">クリニック（処方箋の枚数）</strong>
         <div id="bubble-legend"></div>
         <div class="legend-row"><span class="swatch-dot" style="background:{GATE_BASE}"></span>隣の2院（はせがわ・平山）</div>
-        <div class="legend-row"><span class="swatch-dot" style="background:#2f6f9f"></span>それ以外の医院</div>
+        <div class="legend-row"><span class="swatch-dot" style="background:{NONGATE_BASE}"></span>それ以外の医院</div>
         <p style="font-size:12px;color:var(--muted);margin:8px 0 0">
           円が大きいほど処方箋が多い（大きさは実際の差より控えめに表示）。
           グレーの輪は大きさの目安、色は隣の2院／それ以外です。

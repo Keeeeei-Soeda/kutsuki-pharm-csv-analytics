@@ -45,4 +45,30 @@ describe("hydrate default period (U-2)", () => {
     assert.equal(f.from, "");
     assert.equal(f.to, "");
   });
+
+  it("ignores stored from/to and uses latest month (P1-5)", () => {
+    globalThis.localStorage.setItem(
+      "kutsuki-explore-filters-v2",
+      JSON.stringify({
+        from: "2025-01",
+        to: "2025-06",
+        axis: ["隣の2院"],
+        dept: [],
+        clinic: [],
+        dist: [],
+        visitType: "all",
+        compare: false,
+        fromB: "",
+        toB: "",
+      })
+    );
+    hydrate({
+      dims: { period: { min: "2024-09-01", max: "2026-07-31" } },
+      params: {},
+    });
+    const f = getFilters();
+    assert.equal(f.from, "2026-07");
+    assert.equal(f.to, "2026-07");
+    assert.deepEqual(f.axis, ["隣の2院"]);
+  });
 });

@@ -756,6 +756,7 @@ def write_reports(catch, matrix, mesh_stats, pressure, net, map_path: Path, vt: 
         period="受診 2024-09-02 〜 2026-07-31",
         eyebrow="Kutsuki DataBank / Phase 2",
         active_phase=2,
+        period_mode="full",
     )
     rep.add_kpi("患者の多くが住む範囲", f"半径1km以内に{plain['share_1km']:.0%}",
                 f"患者と薬局の距離の中央値 {plain['median_km']:.2f}km",
@@ -802,7 +803,15 @@ def write_reports(catch, matrix, mesh_stats, pressure, net, map_path: Path, vt: 
     rep.paragraph("薬局から2km以内で人口が多いのに、自店に来た人の割合が低い地域です。チラシや案内の配布先の候補になります。")
     rate_half = float(plain["rate_1km"]) * 0.5
     rep.table(
-        ["地域（町名は近似）", "薬局からの距離（km）", "人口（人）", "自店に来た人（人）", "来た人の割合", "配る枚数の目安", "期待できる初回患者"],
+        [
+            "地域（町名は近似）",
+            "薬局からの距離（km）",
+            "人口（人）",
+            "自店に来た人（人）",
+            "来た人の割合",
+            "配る枚数の目安",
+            "近所と同じくらい来た場合の人数（参考）",
+        ],
         [
             [
                 r["町名"],
@@ -810,12 +819,16 @@ def write_reports(catch, matrix, mesh_stats, pressure, net, map_path: Path, vt: 
                 f"{int(r['総人口']):,}",
                 f"{int(r['来局ユニーク']):,}",
                 f"{r['来局率']:.1%}",
-                f"{int(r['総人口']):,}枚",
+                "2,000枚",
                 f"約{int(r['総人口'] * rate_half):,}人",
             ]
             for _, r in near_low.iterrows()
         ],
         numeric_cols=[1, 2, 3, 4, 5, 6],
+    )
+    rep.paragraph(
+        "「近所と同じくらい来た場合の人数」はチラシの反響ではなく、来局率が1km以内並みになったときの参考人数です。"
+        "効いたかの見方は「月5人以上」を使います。"
     )
     if len(near_low):
         d1 = float(near_low.iloc[0]["距離km"])

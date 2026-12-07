@@ -29,7 +29,7 @@ from src.specialty_taxonomy import (
     build_specialty_map,
 )
 from src.kpi import save_page_summary
-from src.viz.color_tokens import GATE_BASE, NONGATE_BASE
+from src.viz.color_tokens import GATE_BASE, NONGATE_BASE, NONGATE_LIGHT
 from src.viz.html_report import HtmlReport
 
 FIGURES = FIGURES_DIR
@@ -219,7 +219,7 @@ def fig_repeat_rate(pairs: pd.DataFrame, labels: List[str]) -> Tuple[Path, pd.Da
     y = np.arange(len(tbl))
     ax.barh(y, tbl["同一科リピート率"], color="#0f6a6a", label="次も同じ科")
     ax.barh(
-        y, tbl["診療科変更率"], left=tbl["同一科リピート率"], color=GATE_BASE, label="次は別の科"
+        y, tbl["診療科変更率"], left=tbl["同一科リピート率"], color="#9aa5b1", label="次は別の科"
     )
     ax.set_yticks(y)
     ax.set_yticklabels([f"{r.診療科}（{r.N:,}件）" for r in tbl.itertuples()], fontsize=9)
@@ -247,7 +247,7 @@ def fig_acute_to_chronic(wide: pd.DataFrame, spread: Dict[str, object]) -> Path:
     tbl = pd.DataFrame([r for r in spread["by_first"] if r["区分"] != "初回から内科系（参考）"])
     fig, ax = plt.subplots(figsize=(9.5, 5.0))
     y = np.arange(len(tbl))
-    ax.barh(y, tbl["内科到達率"], color=[GATE_BASE if a else NONGATE_BASE for a in tbl["急性期"]])
+    ax.barh(y, tbl["内科到達率"], color=["#8a939e" if a else NONGATE_LIGHT for a in tbl["急性期"]])
     ax.set_yticks(y)
     ax.set_yticklabels([f"{r.初回診療科}（{r.N:,}人）" for r in tbl.itertuples()], fontsize=9)
     ax.invert_yaxis()
@@ -265,7 +265,7 @@ def fig_acute_to_chronic(wide: pd.DataFrame, spread: Dict[str, object]) -> Path:
     ax.xaxis.set_major_formatter(matplotlib.ticker.PercentFormatter(xmax=1))
     ax.set_title(
         "初回診療科別・内科系への広がり（2回目以降が存在する患者に限定）\n"
-        f"{PHARMACY_NAME} ／ 橙=急性期（耳鼻咽喉科・皮膚科）／ 初回が内科系の患者は除外"
+        f"{PHARMACY_NAME} ／ 灰=急性期（耳鼻咽喉科・皮膚科）／ 青=それ以外 ／ 初回が内科系の患者は除外"
     )
     fig.tight_layout()
     out = FIGURES / "pathways_acute_to_chronic.png"
@@ -430,16 +430,17 @@ def write_report(ctx: Dict[str, object]) -> Path:
         period="受診 2024-09-02 〜 2026-07-31",
         eyebrow="Kutsuki DataBank / 来院経路",
         nav_key="pathways",
+        period_mode="full",
     )
     rep.add_kpi("1回だけの患者", f"{stats['single_visit_share']:.0%}",
                 f"{stats['single_visit_n']:,}人 / 全{stats['n_patients']:,}人",
                 compare=f"2回目まで来た人は {reached2:.0%}", tone="bad")
-    rep.add_kpi("耳鼻科・皮膚科から内科系へ", f"{spread['acute_rate']:.0%}",
+    rep.add_kpi("耳鼻科・皮膚科から内科系へ", f"{spread['acute_rate']*100:.1f}%",
                 f"初回が耳鼻咽喉科・皮膚科の {spread['n_acute']:,}人のうち",
                 compare=(
-                    f"2回目で内科系へ移る割合は{spread['acute_second_chronic_rate']:.1%}。"
-                    f"初回が内科以外の患者全体（{spread['second_chronic_rate']:.1%}）"
+                    f"初回が内科以外の患者全体（{spread['second_chronic_rate']*100:.1f}%）"
                     + ("とほぼ同じ" if weak else f"の{spread['second_lift']:.1f}倍")
+                    + f"。2回目時点{spread['acute_second_chronic_rate']*100:.1f}%は補足参照"
                 ),
                 tone="bad" if weak else "good")
     intern_action = "Phase 1 の内科3院（藤井・岸本・田中病院）への挨拶。"

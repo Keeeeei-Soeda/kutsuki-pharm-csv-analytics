@@ -94,9 +94,10 @@ def build_phase1_html() -> Path:
         title="処方箋はどこから来ているか",
         subtitle="どのクリニックからの処方箋が多く、どれくらい偏っているかを見ます。",
         pharmacy=PHARMACY_NAME,
-        period="受診 2024-09-02 〜 2026-07-31",
+        period="表示期間に連動",
         eyebrow="Kutsuki DataBank / Phase 1",
         active_phase=1,
+        period_mode="linked",
     )
     hase_name = _short_name(str(abc.loc[abc["クリニックID"].astype(str).eq(HASEGAWA_ID), "クリニック名"].iloc[0]), 14) if (abc["クリニックID"].astype(str) == HASEGAWA_ID).any() else "はせがわ耳鼻科"
     hira_name = _short_name(str(abc.loc[abc["クリニックID"].astype(str).eq(HIRAYAMA_ID), "クリニック名"].iloc[0]), 14) if (abc["クリニックID"].astype(str) == HIRAYAMA_ID).any() else "平山皮フ科"

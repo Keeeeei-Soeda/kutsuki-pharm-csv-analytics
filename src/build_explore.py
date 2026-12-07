@@ -25,6 +25,7 @@ def build_explore() -> Path:
         eyebrow="Kutsuki DataBank / データ探索",
         nav_key="explore",
         page_kind="explore",
+        period_mode="linked",
     )
     rep.takeaway(
         finding="期間・医院・診療科を絞ると、枚数と推移がすぐに変わります。",

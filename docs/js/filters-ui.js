@@ -16,16 +16,23 @@ import {
 import { monthsBetween, periodBounds } from "./aggregate.js";
 import { flashResults } from "./charts.js";
 
-/** 選択中の表示期間を日本語で短く書く（A4）。store の from/to だけを見る。 */
-export function formatSelectedPeriod(from, to) {
+/** 選択中の表示期間を日本語で短く書く（A4 / P2-4）。store の from/to だけを見る。 */
+export function formatSelectedPeriod(from, to, dims) {
   if (!from || !to) return "—";
   const months = monthsBetween(from, to);
   const n = months.length || 1;
+  const { min, max } = periodBounds(dims || {});
+  if (min && max && from <= min && to >= max) return "全期間";
   const fy = Number(from.slice(0, 4));
   const fm = Number(from.slice(5, 7));
   const ty = Number(to.slice(0, 4));
   const tm = Number(to.slice(5, 7));
   if (n === 1 || from === to) return `${ty}年${tm}月`;
+  if (n >= 12) {
+    const fs = `${String(fy).slice(2)}/${fm}`;
+    const ts = `${String(ty).slice(2)}/${tm}`;
+    return `${fs}〜${ts}（${n}ヶ月）`;
+  }
   return `${fy}年${fm}月〜${ty}年${tm}月（${n}ヶ月）`;
 }
 
@@ -113,25 +120,40 @@ function formatPeriodLabel(from, to) {
 
 function syncSidebarPeriod() {
   const f = getFilters();
-  const label = formatSelectedPeriod(f.from, f.to);
+  const mode = document.body.getAttribute("data-period");
   const valueEl = document.getElementById("sb-period-value");
   const host = document.getElementById("sb-period") || document.querySelector(".sb-period");
-  if (valueEl) {
-    valueEl.textContent = label;
-  } else if (host) {
-    host.innerHTML =
-      `<span class="sb-period-label">表示期間</span>` +
-      `<span class="sb-period-value" id="sb-period-value">${escapeHtml(label)}</span>`;
+  let label;
+  let title;
+  if (mode === "full") {
+    label = "このページ：全期間";
+    const selected = formatSelectedPeriod(f.from, f.to, dimsRef);
+    title = `このページは全期間で集計。データ探索で選択中：${selected}`;
+    if (host) {
+      host.innerHTML =
+        `<span class="sb-period-label">表示期間</span>` +
+        `<span class="sb-period-value" id="sb-period-value">${escapeHtml(label)}</span>` +
+        `<span class="sb-period-sub" style="display:block;font-size:11px;opacity:.75;margin-top:4px">データ探索で選択中：${escapeHtml(selected)}</span>`;
+    }
+  } else {
+    label = formatSelectedPeriod(f.from, f.to, dimsRef);
+    title = `いま選んでいる表示期間（${label}）`;
+    if (valueEl && !host?.querySelector(".sb-period-sub")) {
+      valueEl.textContent = label;
+    } else if (host) {
+      host.innerHTML =
+        `<span class="sb-period-label">表示期間</span>` +
+        `<span class="sb-period-value" id="sb-period-value">${escapeHtml(label)}</span>`;
+    }
   }
-  if (host) host.title = `いま選んでいる表示期間（${label}）`;
+  if (host) host.title = title;
 }
 
 function pageWantsPeriodBar() {
-  return Boolean(
-    document.body.hasAttribute("data-explore") ||
-      document.querySelector("[data-chart]") ||
-      document.querySelector("[data-map]")
-  );
+  const mode = document.body.getAttribute("data-period");
+  if (mode === "full") return false;
+  if (mode === "linked") return true;
+  return Boolean(document.body.hasAttribute("data-explore"));
 }
 
 function ensurePeriodBar() {
@@ -504,16 +526,13 @@ function renderStatus(dims) {
   }
   if (f.compare) chips.push({ key: "compare", label: chipLabel("compare", f, dims) });
 
+  const mode = document.body.getAttribute("data-period");
   const mapPage = document.querySelector("[data-map]");
-  const hasFigure = document.querySelector("#main .figure, #main #map, #main iframe");
-  const interactive = document.querySelector("[data-chart], [data-explore]");
   let note = "";
-  if (mapPage) {
-    note =
-      `<p class="explore-model-note">クリニック・診療科の指定は地図に反映されます。円の大きさは全期間の処方箋枚数です。</p>`;
-  } else if (hasFigure && !interactive) {
-    note =
-      `<p class="explore-model-note">このページの図は全期間で集計しています。サイドバーのフィルタは<a href="explore.html">データ探索</a>ページの図に反映されます。</p>`;
+  if (mode === "full" || mapPage) {
+    note = mapPage
+      ? `<p class="explore-model-note">このページは全期間で集計しています。円の大きさは全期間の処方箋枚数です。クリニック・診療科の指定は地図の強調に反映されます。</p>`
+      : `<p class="explore-model-note">このページは全期間（2024年9月〜2026年7月）で集計しています。期間の絞り込みは<a href="explore.html">データ探索</a>・処方箋の流れで使えます。</p>`;
   }
   const chipHtml = chips
     .map(

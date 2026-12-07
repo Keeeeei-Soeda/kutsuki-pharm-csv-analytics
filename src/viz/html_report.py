@@ -380,6 +380,7 @@ class HtmlReport:
         active_phase: Optional[int] = None,
         nav_key: Optional[str] = None,
         page_kind: Optional[str] = None,
+        period_mode: Optional[str] = None,
     ):
         self.title = title
         self.subtitle = subtitle
@@ -389,6 +390,8 @@ class HtmlReport:
         self.active_phase = active_phase
         self.nav_key = nav_key
         self.page_kind = page_kind
+        # linked=期間バー連動 / full=全期間（期間バーなし）
+        self.period_mode = period_mode
         self.kpis: List[dict] = []
         self._takeaway_html = ""
         self.toc: List[tuple] = []
@@ -629,7 +632,14 @@ class HtmlReport:
             breadcrumb=self.eyebrow,
             period=self.period or PERIOD_LABEL,
         )
-        body_attr = f' data-explore="1"' if self.page_kind == "explore" else ""
+        body_bits = []
+        if self.page_kind == "explore":
+            body_bits.append('data-explore="1"')
+        if self.period_mode in ("linked", "full"):
+            body_bits.append(f'data-period="{self.period_mode}"')
+        elif self.page_kind == "explore":
+            body_bits.append('data-period="linked"')
+        body_attr = (" " + " ".join(body_bits)) if body_bits else ""
         extra_js = explore_script_tags(explore_page=self.page_kind == "explore")
         return f"""<!DOCTYPE html>
 <html lang="ja">

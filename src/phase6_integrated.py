@@ -489,6 +489,7 @@ def write_integrated_report(fc: Dict, sim: Dict, diagram: Path, academic: Path) 
         period="受診 2024-09-02 〜 2026-07-31",
         eyebrow="Kutsuki DataBank / Phase 6",
         active_phase=6,
+        period_mode="full",
     )
     rep.add_kpi("来月の見込み", f"約{level.recent_mean:,.0f}枚", f"{nm.year}年{nm.month}月（直近3か月の平均から）",
                 compare=f"前年同月（{py.year}年{py.month}月）は {prev_year_value:,.0f}枚", tone="good"
@@ -589,7 +590,15 @@ def publish_docs(html_path: Path, academic: Path) -> None:
     DOCS.mkdir(parents=True, exist_ok=True)
     (DOCS / "figures").mkdir(parents=True, exist_ok=True)
     shutil.copy2(html_path, DOCS / "phase6_integrated.html")
-    shutil.copy2(html_path, DOCS / "integrated_model.html")
+    # P2-8: 旧URLは Phase 6 へ転送
+    (DOCS / "integrated_model.html").write_text(
+        '<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8"/>'
+        '<meta http-equiv="refresh" content="0;url=phase6_integrated.html"/>'
+        "<title>転送</title></head><body>"
+        '<p><a href="phase6_integrated.html">Phase 6へ移動</a></p>'
+        "</body></html>\n",
+        encoding="utf-8",
+    )
     shutil.copy2(academic, DOCS / "academic_positioning.md")
     shutil.copy2(REPORTS / "integrated_model.md", DOCS / "integrated_model.md")
     for p in FIGURES.glob("phase6_*.png"):

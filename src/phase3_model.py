@@ -63,7 +63,8 @@ SCENARIO_PLAIN = {
     "現状": "現状（直近3か月平均）",
     "はせがわが1割減る": "はせがわ耳鼻科が1割減る",
     "はせがわが3割減る": "はせがわ耳鼻科が3割減る",
-    "面が1.5倍になる": "2院以外が1.5倍になる",
+    "それ以外の医院が1.5倍になる": "それ以外の医院が1.5倍になる",
+    "面が1.5倍になる": "それ以外の医院が1.5倍になる",
     "再来が41%から50%になる": "3か月以内にまた来る人が41%→50%",
     "面1.5倍＋再来50%＋内科2院（各100枚）": "面1.5倍・再来50%・内科2院を新規",
 }
@@ -642,6 +643,7 @@ def write_reports(vr, mesh_m, clogit, huff, growth) -> Dict[str, Path]:
         period="受診 2024-09-02 〜 2026-07-31",
         eyebrow="Kutsuki DataBank / Phase 3",
         active_phase=3,
+        period_mode="full",
     )
     combo_row = growth["scenarios"].loc[growth["scenarios"]["シナリオ"].astype(str).str.contains("面1.5", na=False)]
     combo_val = float(combo_row["予測月間件数"].iloc[0]) if len(combo_row) else growth["best_value"]
@@ -651,7 +653,7 @@ def write_reports(vr, mesh_m, clogit, huff, growth) -> Dict[str, Path]:
     rep.add_kpi("目標までの距離", f"{level.ratio:.2f}倍",
                 f"現状 {level.recent_mean:,.0f}枚/月（{level.period_label}平均）→ 目標 {level.target:,.0f}枚",
                 compare=f"参考：全期間の平均は {level.all_mean:,.0f}枚/月", tone="bad")
-    rep.add_kpi("1km遠いと", f"約{decay_1km * 10:.0f}割減る", "近所ほど来やすい",
+    rep.add_kpi("1km遠いと", f"約{decay_1km * 10:.0f}割減る", "ほかの条件が同じ場合（モデル推定）",
                 compare="くわしい距離の話は下の折りたたみへ", tone="neutral")
 
     rep.takeaway(

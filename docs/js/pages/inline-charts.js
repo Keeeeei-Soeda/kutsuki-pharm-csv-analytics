@@ -173,7 +173,7 @@ function drawClinics(canvas, spec) {
   const total = [...map.values()].reduce((x, y) => x + y, 0);
   const narrow = isNarrow(canvas);
   const n = spec.top || 10;
-  const rows = rankedList(map, DATA.dims.clinic_order).slice(0, n).reverse();
+  const rows = rankedList(map, DATA.dims.clinic_order, { excludeOther: true }).slice(0, n).reverse();
   updateTopShareNote();
   const chart = renderChart(canvas, {
     grid: { left: 8, right: narrow ? 52 : 64, top: 8, bottom: 8, containLabel: true },
@@ -357,8 +357,8 @@ function mountSimulator() {
       <p class="section-note">今の処方箋の内訳を、スライダーで変えたときの到達枚数です。施策の効果ではありません。</p>
       <div class="sim-sliders">
         <div class="sim-row">
-          <span class="sim-label">隣の2院（はせがわ）の増減</span>
-          <input type="range" min="-30" max="10" value="0" data-sim="hasegawaDelta" aria-label="隣の2院（はせがわ）の増減"/>
+          <span class="sim-label">はせがわ耳鼻咽喉科の増減</span>
+          <input type="range" min="-30" max="10" value="0" data-sim="hasegawaDelta" aria-label="はせがわ耳鼻咽喉科の増減"/>
           <span class="sim-val" data-out="hasegawaDelta">0%</span>
         </div>
         <div class="sim-row">
@@ -435,6 +435,55 @@ function updateSimulator() {
   void simulateScenarios(inp);
 }
 
+function updateLinkedPhase1Kpis() {
+  if (document.body.getAttribute("data-period") !== "linked") return;
+  if (!DATA || !document.getElementById("p1-clinics")) return;
+  const cards = [...document.querySelectorAll("main .kpi")];
+  if (cards.length < 4) return;
+  const f = getFilters();
+  const { map } = clinicRanking(DATA, f);
+  const months = monthsBetween(f.from, f.to);
+  const nM = months.length || 1;
+  const order = DATA.dims.clinic_order || [];
+  const haseId = order[0];
+  const hiraId = order[1];
+  const hase = (map.get(haseId) || 0) / nM;
+  const hira = (map.get(hiraId) || 0) / nM;
+  let other = 0;
+  let intern = 0;
+  let otherClinics = 0;
+  for (const [id, v] of map.entries()) {
+    if (id === "OTHER") continue;
+    const meta = DATA.dims.clinics?.[id] || {};
+    if (meta.gate) continue;
+    other += v;
+    otherClinics += 1;
+    if (String(meta.dept || "").includes("内科")) intern += v;
+  }
+  other /= nM;
+  intern /= nM;
+  const mean = [...map.values()].reduce((a, b) => a + b, 0) / nM;
+  const periodLabel =
+    nM === 1 ? `${Number(String(f.to).slice(5, 7))}月` : `${nM}か月`;
+  const set = (card, value, sub, compare) => {
+    const v = card.querySelector(".value");
+    const s = card.querySelector(".sub");
+    const c = card.querySelector(".compare");
+    if (v) v.textContent = value;
+    if (s && sub != null) s.textContent = sub;
+    if (c && compare != null) c.textContent = compare;
+  };
+  set(cards[0], `${fmt(hase, 0)}枚/月`, mean ? `${Math.round((hase / mean) * 100)}%` : "", `選択期間（${periodLabel}）の平均`);
+  set(cards[1], `${fmt(hira, 0)}枚/月`, mean ? `${Math.round((hira / mean) * 100)}%` : "", `選択期間（${periodLabel}）の平均`);
+  set(
+    cards[2],
+    `${fmt(other, 0)}枚/月`,
+    mean ? `${Math.round((other / mean) * 100)}%` : "",
+    `${otherClinics}院、1院あたり平均 ${fmt(other / Math.max(otherClinics, 1), 1)}枚/月`
+  );
+  set(cards[3], `${fmt(intern, 0)}枚/月`, mean ? `${Math.round((intern / mean) * 100)}%` : "", "長く通う患者の入口");
+}
+
 async function boot() {
   if (document.body.hasAttribute("data-explore")) return;
   try {
@@ -447,10 +496,12 @@ async function boot() {
     drawAll();
     mountSimulator();
     updateTopShareNote();
+    updateLinkedPhase1Kpis();
   });
   drawAll();
   mountSimulator();
   updateTopShareNote();
+  updateLinkedPhase1Kpis();
   void kpis;
 }
 

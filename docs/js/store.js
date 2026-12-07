@@ -178,9 +178,15 @@ export function hydrate({ dims, params } = {}) {
   periodMaxCached = periodMax;
   const stored = readStorage(FILTER_KEY, emptyFilters());
   const fromQuery = typeof location !== "undefined" && hasQuery(location.search);
-  filters = fromQuery ? queryToFilters(location.search) : stored;
-  if (!filters.from) filters.from = periodMax;
-  if (!filters.to) filters.to = periodMax;
+  filters = fromQuery ? queryToFilters(location.search) : { ...stored };
+  // P1-5: 期間は保存から復元しない（URL指定がなければ最新月）
+  if (fromQuery) {
+    if (!filters.from) filters.from = periodMax;
+    if (!filters.to) filters.to = periodMax;
+  } else {
+    filters.from = periodMax;
+    filters.to = periodMax;
+  }
   const storedA = readStorage(ASSUMPTION_KEY, defaultAssumptions());
   assumptions = {
     targetMonthly: Number(storedA.targetMonthly) || params?.target_monthly || 3000,
