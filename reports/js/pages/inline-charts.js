@@ -8,11 +8,14 @@ import {
   eventMarks,
   isNarrow,
   maxWithTarget,
+  flashResults,
+  periodMarkArea,
   renderChart,
   renderEventList,
   savePng,
   themeColors,
 } from "../charts.js";
+import { monthsBetween, periodBounds } from "../aggregate.js";
 import { simulateLevers, simulateScenarios } from "../simulator.js";
 
 const AXIS_PLAIN = { 隣の2院: "隣の2院", それ以外: "それ以外の医院", 不明: "不明", 門前型: "隣の2院", 非門前型: "それ以外の医院" };
@@ -42,10 +45,29 @@ function ensureToolbar(wrap, canvas, filename) {
   wrap.insertBefore(btn, canvas);
 }
 
+function monthlyWindow(filters, dims) {
+  const selected = monthsBetween(filters.from, filters.to);
+  if (selected.length >= 3) {
+    return { from: filters.from, to: filters.to, highlight: null };
+  }
+  const { min, max } = periodBounds(dims);
+  const all = monthsBetween(min, max);
+  const end = filters.to || max;
+  let endIdx = all.indexOf(end);
+  if (endIdx < 0) endIdx = all.length - 1;
+  const slice = all.slice(Math.max(0, endIdx - 11), endIdx + 1);
+  return {
+    from: slice[0],
+    to: slice[slice.length - 1],
+    highlight: { from: filters.from, to: filters.to },
+  };
+}
+
 function drawMonthly(canvas, spec) {
   const f = getFilters();
   const a = getAssumptions();
-  const stacked = monthlyStacked(DATA, f, spec.by || "axis");
+  const win = monthlyWindow(f, DATA.dims);
+  const stacked = monthlyStacked(DATA, { ...f, from: win.from, to: win.to }, spec.by || "axis");
   const keys = DATA.dims.axes || [];
   const colors = themeColors();
   const series = keys.map((key) => ({
@@ -56,6 +78,11 @@ function drawMonthly(canvas, spec) {
     data: stacked.months.map((ym) => stacked.series.get(ym)?.get(key) || 0),
   }));
   const marks = eventMarks(DATA.events.events || [], stacked.months);
+  const highlightArea = win.highlight ? periodMarkArea(win.highlight.from, win.highlight.to) : { data: [] };
+  const mergedArea = {
+    silent: false,
+    data: [...(highlightArea.data || []), ...(marks.markArea?.data || [])],
+  };
   if (series[0]) {
     series[0].markLine = {
       symbol: "none",
@@ -74,7 +101,7 @@ function drawMonthly(canvas, spec) {
         ...(marks.markLine.data || []),
       ],
     };
-    series[0].markArea = marks.markArea;
+    series[0].markArea = mergedArea;
   }
   renderChart(canvas, {
     legend: { bottom: 0, textStyle: { color: colors.muted } },
@@ -91,6 +118,40 @@ function drawMonthly(canvas, spec) {
   renderEventList(canvas, marks.list);
 }
 
+let topShareN = 2;
+
+function updateTopShareNote() {
+  const note = document.getElementById("top-share-note");
+  const toggle = document.getElementById("top-n-toggle");
+  if (!note || !DATA) return;
+  const f = getFilters();
+  const { map } = clinicRanking(DATA, f);
+  const total = [...map.values()].reduce((x, y) => x + y, 0);
+  const rows = rankedList(map, DATA.dims.clinic_order).slice(0, topShareN);
+  const names = rows.map((r) => {
+    const name = DATA.dims.clinics?.[r.key]?.name || r.key;
+    return name.replace(/クリニック|病院|医院|診療所/g, "").slice(0, 8);
+  });
+  const share = total ? rows.reduce((s, r) => s + r.n, 0) / total : 0;
+  const namePart = names.length ? `（${names.join("・")}）` : "";
+  note.textContent = `上位${topShareN}院${namePart}で処方箋全体の${Math.round(share * 100)}%を占めています。`;
+  if (toggle && !toggle.dataset.ready) {
+    toggle.dataset.ready = "1";
+    toggle.querySelectorAll("[data-top-n]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        topShareN = Number(btn.getAttribute("data-top-n")) || 2;
+        toggle.querySelectorAll("[data-top-n]").forEach((b) => b.classList.toggle("is-on", b === btn));
+        updateTopShareNote();
+      });
+    });
+  }
+  if (toggle) {
+    toggle.querySelectorAll("[data-top-n]").forEach((b) => {
+      b.classList.toggle("is-on", Number(b.getAttribute("data-top-n")) === topShareN);
+    });
+  }
+}
+
 function drawClinics(canvas, spec) {
   const f = getFilters();
   const { map } = clinicRanking(DATA, f);
@@ -98,6 +159,7 @@ function drawClinics(canvas, spec) {
   const narrow = isNarrow(canvas);
   const n = spec.top || 10;
   const rows = rankedList(map, DATA.dims.clinic_order).slice(0, n).reverse();
+  updateTopShareNote();
   const chart = renderChart(canvas, {
     grid: { left: 8, right: narrow ? 52 : 64, top: 8, bottom: 8, containLabel: true },
     xAxis: { type: "value", name: "枚", splitNumber: narrow ? 3 : 5 },
@@ -134,7 +196,10 @@ function drawClinics(canvas, spec) {
     chart.off("click");
     chart.on("click", (p) => {
       const id = p.data && p.data.clinicId;
-      if (id) setFilters({ clinic: [id] });
+      if (id) {
+        setFilters({ clinic: [id] });
+        flashResults();
+      }
     });
   }
 }
@@ -272,12 +337,13 @@ function mountSimulator() {
   if (!root || !DATA) return;
   if (!root.dataset.ready) {
     root.dataset.ready = "1";
+    root.classList.add("sim-wide");
     root.innerHTML = `<h3>条件を動かして試す</h3>
       <p class="section-note">今の処方箋の内訳を、スライダーで変えたときの到達枚数です。施策の効果ではありません。</p>
       <div class="sim-sliders">
         <div class="sim-row">
-          <span class="sim-label">はせがわの増減</span>
-          <input type="range" min="-30" max="10" value="0" data-sim="hasegawaDelta" aria-label="はせがわの増減"/>
+          <span class="sim-label">隣の2院（はせがわ）の増減</span>
+          <input type="range" min="-30" max="10" value="0" data-sim="hasegawaDelta" aria-label="隣の2院（はせがわ）の増減"/>
           <span class="sim-val" data-out="hasegawaDelta">0%</span>
         </div>
         <div class="sim-row">
@@ -286,13 +352,13 @@ function mountSimulator() {
           <span class="sim-val" data-out="otherMult">×1.0</span>
         </div>
         <div class="sim-row">
-          <span class="sim-label">3か月以内にまた来る人</span>
+          <span class="sim-label">3か月以内にまた来る人の割合</span>
           <input type="range" min="0" max="9" value="0" data-sim="retentionPts" aria-label="再来の上乗せポイント"/>
           <span class="sim-val" data-out="retentionPts">41%</span>
         </div>
         <div class="sim-row">
-          <span class="sim-label">新しい医院（枚/月）</span>
-          <input type="range" min="0" max="400" step="50" value="0" data-sim="newVisits" aria-label="新しい医院の枚数"/>
+          <span class="sim-label">新しい医院からの枚数（枚/月）</span>
+          <input type="range" min="0" max="400" step="50" value="0" data-sim="newVisits" aria-label="新しい医院からの枚数"/>
           <span class="sim-val" data-out="newVisits">0枚</span>
         </div>
       </div>
@@ -365,9 +431,11 @@ async function boot() {
   subscribe(() => {
     drawAll();
     mountSimulator();
+    updateTopShareNote();
   });
   drawAll();
   mountSimulator();
+  updateTopShareNote();
   void kpis;
 }
 

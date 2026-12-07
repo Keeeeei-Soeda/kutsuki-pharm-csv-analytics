@@ -1,6 +1,6 @@
 /** フィルタ・前提値の状態。URL クエリと localStorage で全ページ共有。 */
 
-const FILTER_KEY = "kutsuki-explore-filters";
+const FILTER_KEY = "kutsuki-explore-filters-v2";
 const ASSUMPTION_KEY = "kutsuki-explore-assumptions";
 
 export function emptyFilters() {
@@ -26,6 +26,9 @@ const listeners = new Set();
 let filters = emptyFilters();
 let assumptions = defaultAssumptions();
 let ready = false;
+/** データの最新月（YYYY-MM）。hydrate 後に埋まる。 */
+let periodMaxCached = "";
+let periodMinCached = "";
 
 export function getFilters() {
   return filters;
@@ -33,6 +36,20 @@ export function getFilters() {
 
 export function getAssumptions() {
   return assumptions;
+}
+
+export function getPeriodBoundsCached() {
+  return { min: periodMinCached, max: periodMaxCached };
+}
+
+/** 既定期間（最新1か月）かどうか。 */
+export function isDefaultPeriod(f = filters, periodMax = periodMaxCached) {
+  if (!periodMax) return false;
+  return f.from === periodMax && f.to === periodMax;
+}
+
+export function defaultPeriod(periodMax = periodMaxCached) {
+  return { from: periodMax || "", to: periodMax || "" };
 }
 
 export function subscribe(fn) {
@@ -146,6 +163,10 @@ export function resetAssumptions(defaults) {
   emit();
 }
 
+/**
+ * 初回だけ localStorage / URL から復元する。
+ * from/to が未指定なら、両方を最新月（periodMax）にする（U-2）。
+ */
 export function hydrate({ dims, params } = {}) {
   if (ready) {
     emit();
@@ -153,10 +174,12 @@ export function hydrate({ dims, params } = {}) {
   }
   const periodMin = dims?.period?.min?.slice(0, 7) || "";
   const periodMax = dims?.period?.max?.slice(0, 7) || "";
+  periodMinCached = periodMin;
+  periodMaxCached = periodMax;
   const stored = readStorage(FILTER_KEY, emptyFilters());
   const fromQuery = typeof location !== "undefined" && hasQuery(location.search);
   filters = fromQuery ? queryToFilters(location.search) : stored;
-  if (!filters.from) filters.from = periodMin;
+  if (!filters.from) filters.from = periodMax;
   if (!filters.to) filters.to = periodMax;
   const storedA = readStorage(ASSUMPTION_KEY, defaultAssumptions());
   assumptions = {
@@ -172,4 +195,14 @@ export function hydrate({ dims, params } = {}) {
 
 export function isReady() {
   return ready;
+}
+
+/** テスト用: モジュール状態を初期化する。 */
+export function _resetForTest() {
+  filters = emptyFilters();
+  assumptions = defaultAssumptions();
+  ready = false;
+  periodMaxCached = "";
+  periodMinCached = "";
+  listeners.clear();
 }

@@ -8,25 +8,31 @@ import {
   distanceBreakdown,
   eventWindows,
   kpis,
+  monthsBetween,
   monthlyStacked,
+  periodBounds,
   rankedList,
+  rowMatches,
 } from "../aggregate.js";
 import {
   axisColor,
   eventMarks,
   isNarrow,
   maxWithTarget,
+  flashResults,
+  periodMarkArea,
   renderChart,
   renderEventList,
   savePng,
   themeColors,
 } from "../charts.js";
 
-const AXIS_PLAIN = { 門前型: "門前", 非門前型: "門前以外", 不明: "不明" };
+const AXIS_PLAIN = { 隣の2院: "隣の2院", それ以外: "それ以外の医院", 不明: "不明", 門前型: "隣の2院", 非門前型: "それ以外の医院" };
+const CUBE = { ym: 0, axis: 1, clinic: 2, dept: 3, dist: 4, visitType: 5, n: 6 };
+const RANK_N = 10;
 
 let DATA = null;
 let stackBy = "axis";
-let rankN = 10;
 let tableSort = { key: "n", dir: -1 };
 let eventId = "";
 let eventWeeks = 8;
@@ -48,6 +54,25 @@ function note(suppressed) {
 function bindSave(btn, canvas, name) {
   if (!btn) return;
   btn.onclick = () => savePng(canvas, name);
+}
+
+/** 選択期間が3か月未満なら、終了月から遡って最大12か月を表示窓にする（U-2）。 */
+function monthlyWindow(filters, dims) {
+  const selected = monthsBetween(filters.from, filters.to);
+  if (selected.length >= 3) {
+    return { from: filters.from, to: filters.to, highlight: null };
+  }
+  const { min, max } = periodBounds(dims);
+  const all = monthsBetween(min, max);
+  const end = filters.to || max;
+  let endIdx = all.indexOf(end);
+  if (endIdx < 0) endIdx = all.length - 1;
+  const slice = all.slice(Math.max(0, endIdx - 11), endIdx + 1);
+  return {
+    from: slice[0],
+    to: slice[slice.length - 1],
+    highlight: { from: filters.from, to: filters.to },
+  };
 }
 
 function renderKpis() {
@@ -111,7 +136,7 @@ function renderKpis() {
     .join("");
   const n = document.getElementById("explore-suppress-note");
   if (n) n.hidden = !k.suppressed;
-  if (n && k.suppressed) n.textContent = "一部5件未満のセルを除いて集計しています。";
+  if (n && k.suppressed) n.textContent = "人数が5人未満の組み合わせは、個人を特定できないよう表示していません。";
 }
 
 let eventsVisible = true;
@@ -121,7 +146,9 @@ function renderMonthly() {
   if (!canvas) return;
   const f = getFilters();
   const a = getAssumptions();
-  const stacked = monthlyStacked(DATA, f, stackBy);
+  const win = monthlyWindow(f, DATA.dims);
+  const chartFilters = { ...f, from: win.from, to: win.to };
+  const stacked = monthlyStacked(DATA, chartFilters, stackBy);
   const keys = new Set();
   stacked.series.forEach((inner) => inner.forEach((_n, k) => keys.add(k)));
   const order = stackBy === "axis" ? DATA.dims.axes : DATA.dims.dept_order;
@@ -137,6 +164,11 @@ function renderMonthly() {
   const marks = eventsVisible
     ? eventMarks(DATA.events.events || [], stacked.months)
     : { markLine: { data: [] }, markArea: { data: [] }, list: [] };
+  const highlightArea = win.highlight ? periodMarkArea(win.highlight.from, win.highlight.to) : { data: [] };
+  const mergedArea = {
+    silent: false,
+    data: [...(highlightArea.data || []), ...(marks.markArea?.data || [])],
+  };
   if (series[0]) {
     series[0].markLine = {
       symbol: "none",
@@ -155,7 +187,7 @@ function renderMonthly() {
         ...(marks.markLine.data || []),
       ],
     };
-    series[0].markArea = marks.markArea;
+    series[0].markArea = mergedArea;
     renderEventList(canvas, marks.list);
   } else {
     renderEventList(canvas, []);
@@ -192,7 +224,11 @@ function renderMonthly() {
     series,
   });
   const cap = document.getElementById("monthly-note");
-  if (cap) cap.textContent = note(stacked.suppressed);
+  if (cap) {
+    const base = note(stacked.suppressed);
+    const hint = win.highlight ? "選択期間が短いため、直近12か月を表示し選択月を網掛けしています。" : "";
+    cap.textContent = [base, hint].filter(Boolean).join(" ");
+  }
 }
 
 function renderRank() {
@@ -202,7 +238,7 @@ function renderRank() {
   const { map, suppressed } = clinicRanking(DATA, f);
   const total = [...map.values()].reduce((x, y) => x + y, 0);
   const narrow = isNarrow(canvas);
-  const rows = rankedList(map, DATA.dims.clinic_order).slice(0, rankN).reverse();
+  const rows = rankedList(map, DATA.dims.clinic_order).slice(0, RANK_N).reverse();
   const names = rows.map((r) => DATA.dims.clinics?.[r.key]?.name || r.key);
   const chart = renderChart(canvas, {
     grid: { left: 8, right: narrow ? 84 : 110, top: 16, bottom: 8, containLabel: true },
@@ -238,10 +274,11 @@ function renderRank() {
       const id = p.data && p.data.clinicId;
       if (!id) return;
       setFilters({ clinic: [id] });
+      flashResults();
     });
   }
   const cap = document.getElementById("clinic-note");
-  if (cap) cap.textContent = note(suppressed);
+  if (cap) cap.textContent = note(suppressed) || "上位10件を表示。全件は下の明細で確認できます。";
 }
 
 function renderDepts() {
@@ -270,6 +307,7 @@ function renderDepts() {
       const dept = p.data && p.data.dept;
       if (!dept) return;
       setFilters({ dept: [dept] });
+      flashResults();
     });
   }
   const cap = document.getElementById("dept-note");
@@ -292,7 +330,13 @@ function renderDistance() {
     ],
     series: [
       { name: "枚数", type: "bar", data: rows.map((r) => r.n), itemStyle: { color: themeColors().nongate } },
-      { name: "90日再来率", type: "line", yAxisIndex: 1, data: rows.map((r) => r.rate), itemStyle: { color: themeColors().gate } },
+      {
+        name: "90日再来率",
+        type: "line",
+        yAxisIndex: 1,
+        data: rows.map((r) => r.rate),
+        itemStyle: { color: themeColors().gate },
+      },
     ],
     tooltip: {
       trigger: "axis",
@@ -312,12 +356,119 @@ function renderDistance() {
   if (cap) cap.textContent = note(suppressed);
 }
 
+function csvCell(v) {
+  const s = String(v ?? "");
+  if (/[",\n]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
+  return s;
+}
+
+function ymStamp(ym) {
+  return (ym || "").replace("-", "");
+}
+
+function buildMeisaiRows(from, to, byMonth) {
+  const f = { ...getFilters(), from, to };
+  const map = new Map();
+  let suppressed = false;
+  for (const row of DATA.facts.rows) {
+    if (!rowMatches(row, f)) continue;
+    const n = row[CUBE.n];
+    if (n == null) {
+      suppressed = true;
+      continue;
+    }
+    const clinic = row[CUBE.clinic];
+    const ym = row[CUBE.ym];
+    const key = byMonth ? `${ym}\t${clinic}` : clinic;
+    map.set(key, (map.get(key) || 0) + n);
+  }
+  const rows = [];
+  for (const [key, n] of map.entries()) {
+    if (byMonth) {
+      const [ym, clinic] = key.split("\t");
+      const meta = DATA.dims.clinics?.[clinic] || {};
+      rows.push({ ym, name: meta.name || clinic, dept: meta.dept || "—", n });
+    } else {
+      const meta = DATA.dims.clinics?.[key] || {};
+      rows.push({ name: meta.name || key, dept: meta.dept || "—", n });
+    }
+  }
+  rows.sort((a, b) => {
+    if (byMonth && a.ym !== b.ym) return a.ym < b.ym ? -1 : 1;
+    return b.n - a.n;
+  });
+  return { rows, suppressed };
+}
+
+function downloadMeisai(from, to, byMonth) {
+  const { rows } = buildMeisaiRows(from, to, byMonth);
+  const header = byMonth ? "年月,クリニック,主科,処方箋枚数\n" : "クリニック,主科,処方箋枚数\n";
+  const body = rows
+    .map((r) =>
+      byMonth
+        ? `${csvCell(r.ym)},${csvCell(r.name)},${csvCell(r.dept)},${r.n}`
+        : `${csvCell(r.name)},${csvCell(r.dept)},${r.n}`
+    )
+    .join("\n");
+  const bom = "\uFEFF";
+  const blob = new Blob([bom + header + body], { type: "text/csv;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `meisai_${ymStamp(from)}-${ymStamp(to)}.csv`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+function ensureCsvPanel() {
+  let panel = document.getElementById("explore-csv-panel");
+  if (panel) return panel;
+  const btn = document.getElementById("explore-csv");
+  if (!btn) return null;
+  panel = document.createElement("div");
+  panel.id = "explore-csv-panel";
+  panel.className = "csv-panel";
+  panel.hidden = true;
+  btn.insertAdjacentElement("afterend", panel);
+  return panel;
+}
+
+function openCsvPanel() {
+  const panel = ensureCsvPanel();
+  if (!panel) return;
+  const f = getFilters();
+  const months = monthsBetween(DATA.dims.period.min.slice(0, 7), DATA.dims.period.max.slice(0, 7));
+  const opts = (sel) =>
+    months.map((m) => `<option value="${m}"${m === sel ? " selected" : ""}>${m}</option>`).join("");
+  panel.hidden = false;
+  panel.innerHTML = `
+    <p class="csv-panel-title">明細CSVの期間</p>
+    <div class="csv-panel-row">
+      <select id="csv-from" aria-label="開始月">${opts(f.from)}</select>
+      <span>〜</span>
+      <select id="csv-to" aria-label="終了月">${opts(f.to)}</select>
+    </div>
+    <label class="csv-panel-check"><input type="checkbox" id="csv-by-month" checked/>月ごとに行を分ける</label>
+    <div class="csv-panel-actions">
+      <button type="button" class="btn" id="csv-do-download">ダウンロード</button>
+      <button type="button" class="btn ghost" id="csv-cancel">閉じる</button>
+    </div>`;
+  panel.querySelector("#csv-do-download").onclick = () => {
+    const from = panel.querySelector("#csv-from").value;
+    const to = panel.querySelector("#csv-to").value;
+    const byMonth = panel.querySelector("#csv-by-month").checked;
+    downloadMeisai(from, to, byMonth);
+    panel.hidden = true;
+  };
+  panel.querySelector("#csv-cancel").onclick = () => {
+    panel.hidden = true;
+  };
+}
+
 function renderTable() {
   const wrap = document.getElementById("explore-table");
   if (!wrap) return;
   const f = getFilters();
   const { map } = clinicRanking(DATA, f);
-  const depts = deptRanking(DATA, f).map;
   const rows = rankedList(map, DATA.dims.clinic_order).map((r) => {
     const meta = DATA.dims.clinics?.[r.key] || {};
     return { id: r.key, name: meta.name || r.key, dept: meta.dept || "—", n: r.n };
@@ -345,24 +496,10 @@ function renderTable() {
     });
   });
   const dl = document.getElementById("explore-csv");
-  if (dl) {
-    dl.onclick = () => {
-      const header = "クリニック,主科,処方箋枚数\n";
-      const body = rows.map((r) => `${csvCell(r.name)},${csvCell(r.dept)},${r.n}`).join("\n");
-      const blob = new Blob([header + body], { type: "text/csv;charset=utf-8" });
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(blob);
-      a.download = "explore.csv";
-      a.click();
-    };
+  if (dl && !dl.dataset.bound) {
+    dl.dataset.bound = "1";
+    dl.onclick = () => openCsvPanel();
   }
-  void depts;
-}
-
-function csvCell(v) {
-  const s = String(v ?? "");
-  if (/[",\n]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
-  return s;
 }
 
 function renderEvents() {
@@ -386,7 +523,7 @@ function renderEvents() {
   }
   const ev = events.find((e) => e.id === eventId);
   if (!ev) {
-    out.innerHTML = "<p>施策を選ぶと、開始前と開始後の週あたり枚数を並べます（記述のみ）。</p>";
+    out.innerHTML = "<p>施策を選ぶと、開始前と開始後の週あたり枚数を並べます。前後を並べただけで、効いたかどうかの判定ではありません（判定は Phase 5）。</p>";
     return;
   }
   const f = getFilters();
@@ -404,7 +541,7 @@ function renderEvents() {
   out.innerHTML = `<p><strong>${ev.name}</strong>（${ev.start}${ev.end ? "〜" + ev.end : ""}）</p>
     <p>開始前${eventWeeks}週の週あたり ${w?.beforeMean != null ? fmt(w.beforeMean, 1) : "—"}枚 ／ 開始後${eventWeeks}週の週あたり ${w?.afterMean != null ? fmt(w.afterMean, 1) : "—"}枚。</p>
     <p>${delta}。</p>${link}
-    <p class="caption">前後の差は記述です。施策の効果ではありません。</p>`;
+    <p class="caption">前後を並べただけで、効いたかどうかの判定ではありません（判定は Phase 5）。</p>`;
 }
 
 function renderAll() {
@@ -425,14 +562,17 @@ function wireControls() {
       renderMonthly();
     });
   });
+  // S-1: スライダー廃止。上位10件固定。
   const slider = document.getElementById("rank-n");
   if (slider) {
-    slider.addEventListener("input", () => {
-      rankN = Number(slider.value);
-      const lab = document.getElementById("rank-n-label");
-      if (lab) lab.textContent = String(rankN);
-      renderRank();
-    });
+    const row = slider.closest(".toolbar-row") || slider.parentElement;
+    const label = document.getElementById("rank-n-label");
+    if (label) label.remove();
+    slider.remove();
+    if (row) {
+      const leftover = row.querySelector("label");
+      if (leftover && !leftover.querySelector("input, select, button")) leftover.remove();
+    }
   }
   document.getElementById("toggle-events")?.addEventListener("click", () => {
     eventsVisible = !eventsVisible;
@@ -442,6 +582,26 @@ function wireControls() {
   bindSave(document.getElementById("save-clinics"), document.getElementById("chart-clinics"), "clinics.png");
   bindSave(document.getElementById("save-depts"), document.getElementById("chart-depts"), "depts.png");
   bindSave(document.getElementById("save-distance"), document.getElementById("chart-distance"), "distance.png");
+  document.querySelectorAll("#explore-presets [data-preset]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const kind = btn.getAttribute("data-preset");
+      const max = DATA?.dims?.period?.max?.slice(0, 7) || "";
+      const min = DATA?.dims?.period?.min?.slice(0, 7) || "";
+      const cur = getFilters();
+      let from6 = min;
+      if (max) {
+        const y = Number(max.slice(0, 4));
+        const m = Number(max.slice(5, 7));
+        const d = new Date(y, m - 6, 1);
+        from6 = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+      }
+      // other / intern は期間を維持（U-2）
+      if (kind === "other") setFilters({ axis: ["それ以外"], dept: [], clinic: [], visitType: "all", from: cur.from, to: cur.to });
+      if (kind === "intern") setFilters({ axis: [], dept: ["内科"], clinic: [], visitType: "all", from: cur.from, to: cur.to });
+      if (kind === "first6") setFilters({ axis: [], dept: [], clinic: [], visitType: "初回", from: from6, to: max });
+      flashResults();
+    });
+  });
 }
 
 async function boot() {

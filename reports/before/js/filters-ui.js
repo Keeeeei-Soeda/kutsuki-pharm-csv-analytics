@@ -1,10 +1,12 @@
-/** サイドバーのフィルタ UI と前提値パネル。 */
+/** サイドバーのフィルタ UI・期間バー・前提値パネル。 */
 
 import { loadExploreData } from "./data.js";
 import {
+  defaultPeriod,
   getAssumptions,
   getFilters,
   hydrate,
+  isDefaultPeriod,
   resetAssumptions,
   resetFilters,
   setAssumptions,
@@ -12,8 +14,13 @@ import {
   subscribe,
 } from "./store.js";
 import { monthsBetween, periodBounds } from "./aggregate.js";
+import { flashResults } from "./charts.js";
 
-const AXIS_LABEL = { 門前型: "門前", 非門前型: "門前以外", 不明: "不明" };
+const AXIS_LABEL = { 隣の2院: "隣の2院", それ以外: "それ以外の医院", 不明: "不明", 門前型: "隣の2院", 非門前型: "それ以外の医院" };
+
+let draft = null;
+let dirty = false;
+let dimsRef = null;
 
 function el(html) {
   const t = document.createElement("template");
@@ -53,11 +60,202 @@ function monthsOf(dims) {
   return monthsBetween(min, max);
 }
 
+function cloneFilters(f) {
+  return {
+    ...f,
+    axis: [...(f.axis || [])],
+    dept: [...(f.dept || [])],
+    clinic: [...(f.clinic || [])],
+    dist: [...(f.dist || [])],
+  };
+}
+
+function nonPeriod(f) {
+  return {
+    axis: f.axis || [],
+    dept: f.dept || [],
+    clinic: f.clinic || [],
+    dist: f.dist || [],
+    visitType: f.visitType || "all",
+    compare: !!f.compare,
+    fromB: f.fromB || "",
+    toB: f.toB || "",
+  };
+}
+
+function sameNP(a, b) {
+  return JSON.stringify(nonPeriod(a)) === JSON.stringify(nonPeriod(b));
+}
+
+function formatPeriodLabel(from, to) {
+  if (!from || !to) return "—";
+  const fy = Number(from.slice(0, 4));
+  const fm = Number(from.slice(5, 7));
+  const ty = Number(to.slice(0, 4));
+  const tm = Number(to.slice(5, 7));
+  if (from === to) return `${ty}年${tm}月`;
+  if (fy === ty) return `${fy}年${fm}月〜${tm}月`;
+  return `${fy}年${fm}月〜${ty}年${tm}月`;
+}
+
+function formatDataRangeLabel(dims) {
+  const { min, max } = periodBounds(dims);
+  if (!min || !max) return "データの範囲";
+  const a = `${Number(min.slice(0, 4))}年${Number(min.slice(5, 7))}月`;
+  const b = `${Number(max.slice(0, 4))}年${Number(max.slice(5, 7))}月`;
+  return `データの範囲 ${a}〜${b}`;
+}
+
+function pageWantsPeriodBar() {
+  return Boolean(
+    document.body.hasAttribute("data-explore") ||
+      document.querySelector("[data-chart]") ||
+      document.querySelector("[data-map]")
+  );
+}
+
+function ensurePeriodBar() {
+  if (!pageWantsPeriodBar()) return null;
+  let bar = document.getElementById("period-bar");
+  if (bar) return bar;
+  const main = document.getElementById("main");
+  if (!main) return null;
+  bar = document.createElement("div");
+  bar.id = "period-bar";
+  bar.className = "period-bar";
+  bar.setAttribute("aria-label", "表示期間");
+  const status = document.getElementById("explore-status");
+  const hero = main.querySelector(".hero");
+  if (status) main.insertBefore(bar, status);
+  else if (hero && hero.nextSibling) main.insertBefore(bar, hero.nextSibling);
+  else main.prepend(bar);
+  return bar;
+}
+
+function ensureStatusBar() {
+  let bar = document.getElementById("explore-status");
+  if (bar) return bar;
+  const main = document.getElementById("main");
+  if (!main) return null;
+  bar = document.createElement("div");
+  bar.id = "explore-status";
+  bar.className = "explore-status";
+  const period = document.getElementById("period-bar");
+  const hero = main.querySelector(".hero");
+  if (period && period.nextSibling) main.insertBefore(bar, period.nextSibling);
+  else if (period) period.after(bar);
+  else if (hero && hero.nextSibling) main.insertBefore(bar, hero.nextSibling);
+  else main.prepend(bar);
+  return bar;
+}
+
+function lastN(dims, n) {
+  const months = monthsOf(dims);
+  const slice = months.slice(-n);
+  return { from: slice[0], to: slice[slice.length - 1] };
+}
+
+function renderPeriodBar(dims) {
+  const bar = ensurePeriodBar();
+  if (!bar) return;
+  const f = getFilters();
+  const months = monthsOf(dims);
+  const label = formatPeriodLabel(f.from, f.to);
+  bar.innerHTML = `
+    <div class="period-bar-main">
+      <p class="period-bar-label">表示期間</p>
+      <p class="period-bar-current" id="period-bar-current">${escapeHtml(label)}</p>
+      <div class="period-bar-row">
+        <select data-role="from" aria-label="開始月">${optionList(months, f.from)}</select>
+        <span class="period-bar-sep">〜</span>
+        <select data-role="to" aria-label="終了月">${optionList(months, f.to)}</select>
+      </div>
+    </div>
+    <div class="period-bar-presets" role="group" aria-label="期間プリセット">
+      <button type="button" data-preset="1">直近1か月</button>
+      <button type="button" data-preset="3">直近3か月</button>
+      <button type="button" data-preset="6">直近6か月</button>
+      <button type="button" data-preset="12">直近12か月</button>
+      <button type="button" data-preset="all">全期間</button>
+    </div>`;
+  bar.querySelector('[data-role="from"]').addEventListener("change", (e) => {
+    setFilters({ from: e.target.value });
+    flashResults();
+  });
+  bar.querySelector('[data-role="to"]').addEventListener("change", (e) => {
+    setFilters({ to: e.target.value });
+    flashResults();
+  });
+  bar.querySelectorAll("[data-preset]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const p = btn.getAttribute("data-preset");
+      const { min, max } = periodBounds(dims);
+      if (p === "all") setFilters({ from: min, to: max });
+      else if (p === "1") setFilters({ from: max, to: max });
+      else setFilters(lastN(dims, Number(p)));
+      flashResults();
+    });
+  });
+}
+
+function syncPeriodBar(dims) {
+  const bar = document.getElementById("period-bar");
+  if (!bar) return;
+  const f = getFilters();
+  const cur = bar.querySelector("#period-bar-current");
+  if (cur) cur.textContent = formatPeriodLabel(f.from, f.to);
+  const from = bar.querySelector('[data-role="from"]');
+  const to = bar.querySelector('[data-role="to"]');
+  if (from && f.from && from.value !== f.from) from.value = f.from;
+  if (to && f.to && to.value !== f.to) to.value = f.to;
+}
+
+function updateApplyButton(root) {
+  const btn = root?.querySelector('[data-role="apply"]');
+  const hint = root?.querySelector('[data-role="apply-hint"]');
+  if (!btn) return;
+  btn.disabled = !dirty;
+  if (hint) hint.hidden = !dirty;
+}
+
+function readDraftFromRoot(root) {
+  if (!root || !draft) return;
+  root.querySelectorAll("input[data-filter]").forEach((input) => {
+    /* filled below */
+  });
+  ["axis", "dept", "clinic", "dist"].forEach((name) => {
+    draft[name] = [...root.querySelectorAll(`input[data-filter="${name}"]:checked`)].map((i) => i.value);
+  });
+  const visit = root.querySelector('input[name="visitType"]:checked');
+  if (visit) draft.visitType = visit.value;
+  const cmp = root.querySelector('[data-role="compare"]');
+  if (cmp) draft.compare = cmp.checked;
+  const fromB = root.querySelector('[data-role="fromB"]');
+  const toB = root.querySelector('[data-role="toB"]');
+  if (fromB) draft.fromB = fromB.value;
+  if (toB) draft.toB = toB.value;
+}
+
+function markDraftDirty(root) {
+  readDraftFromRoot(root);
+  dirty = !sameNP(draft, getFilters());
+  root.querySelectorAll("input[data-filter]").forEach((input) => {
+    input.closest(".sb-chip")?.classList.toggle("is-on", input.checked);
+  });
+  root.querySelectorAll('input[name="visitType"]').forEach((input) => {
+    input.closest(".sb-chip")?.classList.toggle("is-on", input.checked);
+  });
+  updateApplyButton(root);
+}
+
 function fillRoot(dims, params) {
   const root = document.getElementById("sb-filters-root");
   const assume = document.getElementById("sb-assumptions");
   if (!root) return;
-  const f = getFilters();
+  dimsRef = dims;
+  draft = cloneFilters(getFilters());
+  dirty = false;
+  const f = draft;
   const a = getAssumptions();
   const months = monthsOf(dims);
   const depts = dims.dept_order || [];
@@ -65,27 +263,17 @@ function fillRoot(dims, params) {
   const distLabels = dims.dist_labels || {};
   const clinics = dims.clinic_order || [];
 
+  const sbPeriod = document.querySelector(".sb-period");
+  if (sbPeriod) {
+    sbPeriod.textContent = formatDataRangeLabel(dims);
+    sbPeriod.title = "このレポートに含まれるデータの全体期間";
+  }
+
   root.innerHTML = "";
   root.appendChild(
     el(`<div class="sb-filter-block">
-      <p class="sb-filter-label">期間</p>
-      <div class="sb-filter-row">
-        <select data-role="from" aria-label="開始月">${optionList(months, f.from)}</select>
-        <span>〜</span>
-        <select data-role="to" aria-label="終了月">${optionList(months, f.to)}</select>
-      </div>
-      <div class="sb-presets" role="group" aria-label="期間プリセット">
-        <button type="button" data-preset="3">直近3か月</button>
-        <button type="button" data-preset="6">直近6か月</button>
-        <button type="button" data-preset="12">直近12か月</button>
-        <button type="button" data-preset="all">全期間</button>
-      </div>
-    </div>`)
-  );
-  root.appendChild(
-    el(`<div class="sb-filter-block">
       <p class="sb-filter-label">区分</p>
-      <div class="sb-chip-row">${chipGroup("axis", dims.axes || ["門前型", "非門前型", "不明"], f.axis, AXIS_LABEL)}</div>
+      <div class="sb-chip-row">${chipGroup("axis", dims.axes || ["隣の2院", "それ以外", "不明"], f.axis, AXIS_LABEL)}</div>
     </div>`)
   );
   root.appendChild(
@@ -137,38 +325,43 @@ function fillRoot(dims, params) {
       </div>
     </div>`)
   );
-  root.appendChild(el(`<button type="button" class="sb-reset" data-role="reset">リセット</button>`));
+  root.appendChild(
+    el(`<div class="sb-apply-block">
+      <p class="sb-apply-hint" data-role="apply-hint" hidden>未反映の変更があります</p>
+      <button type="button" class="sb-apply" data-role="apply" disabled>この条件で表示</button>
+      <button type="button" class="sb-reset" data-role="reset">リセット</button>
+    </div>`)
+  );
 
   if (assume) {
     assume.innerHTML = `<p class="sb-heading">前提値</p>
       <label class="sb-field">目標枚数 / 月
         <input type="number" min="1" step="50" data-assume="targetMonthly" value="${a.targetMonthly}"/>
       </label>
+      <p class="caption">目標枚数を変えると、データ探索と Phase 3 のスライダーの数字が変わります。</p>
       <label class="sb-field">現状の直近月数
         <input type="number" min="1" max="6" step="1" data-assume="recentMonths" value="${a.recentMonths}"/>
       </label>
       <label class="sb-field">1受診あたり粗利（円）
         <input type="number" min="0" step="100" data-assume="marginYen" value="${a.marginYen}"/>
       </label>
+      <p class="caption">Phase 4 の損失額の計算に使います。</p>
       <button type="button" class="sb-reset" data-role="reset-assume">既定に戻す</button>`;
   }
 
+  ensureStatusBar();
+  renderPeriodBar(dims);
   bind(root, assume, dims, params);
   renderStatus(dims);
+  updateApplyButton(root);
 }
 
-function syncForm(dims) {
-  const root = document.getElementById("sb-filters-root");
-  const assume = document.getElementById("sb-assumptions");
+function syncSidebarForm(root, f) {
   if (!root) return;
-  const f = getFilters();
-  const a = getAssumptions();
   const setVal = (sel, v) => {
     const node = root.querySelector(sel);
     if (node && v && node.value !== v) node.value = v;
   };
-  setVal('[data-role="from"]', f.from);
-  setVal('[data-role="to"]', f.to);
   setVal('[data-role="fromB"]', f.fromB);
   setVal('[data-role="toB"]', f.toB);
   const cmp = root.querySelector('[data-role="compare"]');
@@ -185,41 +378,38 @@ function syncForm(dims) {
     input.checked = input.value === f.visitType;
     input.closest(".sb-chip")?.classList.toggle("is-on", input.checked);
   });
+}
+
+function syncForm(dims) {
+  const root = document.getElementById("sb-filters-root");
+  const assume = document.getElementById("sb-assumptions");
+  const f = getFilters();
+  if (!dirty || !sameNP(f, draft)) {
+    draft = cloneFilters(f);
+    dirty = false;
+    syncSidebarForm(root, draft);
+  } else if (draft) {
+    draft.from = f.from;
+    draft.to = f.to;
+  }
+  syncPeriodBar(dims);
   if (assume) {
+    const a = getAssumptions();
     assume.querySelectorAll("[data-assume]").forEach((input) => {
       const key = input.getAttribute("data-assume");
       if (document.activeElement !== input) input.value = a[key];
     });
   }
   renderStatus(dims);
-}
-
-function lastN(dims, n) {
-  const months = monthsOf(dims);
-  const slice = months.slice(-n);
-  return { from: slice[0], to: slice[slice.length - 1] };
+  updateApplyButton(root);
 }
 
 function bind(root, assume, dims, params) {
-  root.querySelector('[data-role="from"]').addEventListener("change", (e) => setFilters({ from: e.target.value }));
-  root.querySelector('[data-role="to"]').addEventListener("change", (e) => setFilters({ to: e.target.value }));
-  root.querySelectorAll("[data-preset]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const p = btn.getAttribute("data-preset");
-      const { min, max } = periodBounds(dims);
-      if (p === "all") setFilters({ from: min, to: max });
-      else setFilters(lastN(dims, Number(p)));
-    });
-  });
   root.querySelectorAll("input[data-filter]").forEach((input) => {
-    input.addEventListener("change", () => {
-      const name = input.getAttribute("data-filter");
-      const values = [...root.querySelectorAll(`input[data-filter="${name}"]:checked`)].map((i) => i.value);
-      setFilters({ [name]: values });
-    });
+    input.addEventListener("change", () => markDraftDirty(root));
   });
   root.querySelectorAll('input[name="visitType"]').forEach((input) => {
-    input.addEventListener("change", () => setFilters({ visitType: input.value }));
+    input.addEventListener("change", () => markDraftDirty(root));
   });
   const search = root.querySelector('[data-role="clinic-search"]');
   if (search) {
@@ -234,13 +424,22 @@ function bind(root, assume, dims, params) {
   const range = root.querySelector('[data-role="compare-range"]');
   cmp.addEventListener("change", () => {
     range.hidden = !cmp.checked;
-    setFilters({ compare: cmp.checked });
+    markDraftDirty(root);
   });
-  root.querySelector('[data-role="fromB"]').addEventListener("change", (e) => setFilters({ fromB: e.target.value }));
-  root.querySelector('[data-role="toB"]').addEventListener("change", (e) => setFilters({ toB: e.target.value }));
+  root.querySelector('[data-role="fromB"]').addEventListener("change", () => markDraftDirty(root));
+  root.querySelector('[data-role="toB"]').addEventListener("change", () => markDraftDirty(root));
+
+  root.querySelector('[data-role="apply"]').addEventListener("click", () => {
+    readDraftFromRoot(root);
+    dirty = false;
+    setFilters(nonPeriod(draft));
+    flashResults();
+  });
   root.querySelector('[data-role="reset"]').addEventListener("click", () => {
-    const { min, max } = periodBounds(dims);
-    resetFilters({ from: min, to: max });
+    const { max } = periodBounds(dims);
+    dirty = false;
+    resetFilters(defaultPeriod(max));
+    flashResults();
   });
   if (assume) {
     assume.querySelectorAll("[data-assume]").forEach((input) => {
@@ -265,27 +464,18 @@ function chipLabel(key, value, dims) {
   if (key === "dist") return dims.dist_labels?.[value] || value;
   if (key === "clinic") return dims.clinics?.[value]?.name || value;
   if (key === "visitType") return value;
-  if (key === "period") return `${value.from}〜${value.to}`;
+  if (key === "period") return formatPeriodLabel(value.from, value.to);
   if (key === "compare") return `比較 ${value.fromB}〜${value.toB}`;
   return String(value);
 }
 
 function renderStatus(dims) {
-  let bar = document.getElementById("explore-status");
-  if (!bar) {
-    const main = document.getElementById("main");
-    if (!main) return;
-    bar = document.createElement("div");
-    bar.id = "explore-status";
-    bar.className = "explore-status";
-    const hero = main.querySelector(".hero");
-    if (hero && hero.nextSibling) main.insertBefore(bar, hero.nextSibling);
-    else main.prepend(bar);
-  }
+  const bar = ensureStatusBar();
+  if (!bar) return;
   const f = getFilters();
-  const { min, max } = periodBounds(dims);
+  const { max } = periodBounds(dims);
   const chips = [];
-  if (f.from && f.to && (f.from !== min || f.to !== max)) {
+  if (f.from && f.to && !isDefaultPeriod(f, max)) {
     chips.push({ key: "period", label: chipLabel("period", f, dims) });
   }
   (f.axis || []).forEach((v) => chips.push({ key: "axis", value: v, label: chipLabel("axis", v, dims) }));
@@ -319,8 +509,9 @@ function renderStatus(dims) {
     btn.addEventListener("click", () => {
       const key = btn.getAttribute("data-chip-key");
       const value = btn.getAttribute("data-chip-value");
+      dirty = false;
       if (key === "period") {
-        setFilters({ from: min, to: max });
+        setFilters(defaultPeriod(max));
       } else if (key === "compare") {
         setFilters({ compare: false });
       } else if (key === "visitType") {
@@ -329,6 +520,7 @@ function renderStatus(dims) {
         const cur = getFilters()[key] || [];
         setFilters({ [key]: cur.filter((x) => x !== value) });
       }
+      flashResults();
     });
   });
 }

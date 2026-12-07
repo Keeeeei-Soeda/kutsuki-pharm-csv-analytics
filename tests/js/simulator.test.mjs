@@ -12,6 +12,8 @@ describe("simulateScenarios", () => {
       target_monthly: params.target_monthly,
       gate_share: params.current.gate_share,
       nongate_share: params.current.nongate_share,
+      hasegawa_share: params.current.hasegawa_share,
+      hirayama_share: params.current.hirayama_share,
     });
     const expected = params.default_scenarios;
     assert.equal(got.length, expected.length);

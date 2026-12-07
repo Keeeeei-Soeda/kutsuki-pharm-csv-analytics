@@ -2,6 +2,13 @@
 
 const instances = new Map();
 
+/** 縦棒の既定（U-7） */
+export const BAR_V = { barMaxWidth: 32, barCategoryGap: "40%" };
+/** 横棒の既定（U-7） */
+export const BAR_H = { barMaxWidth: 18, rowPx: 28, padPx: 56 };
+/** 折れ線の既定（U-7） */
+export const LINE = { lineStyle: { width: 3 }, symbolSize: 7 };
+
 export function cssVar(name, fallback) {
   if (typeof getComputedStyle === "undefined") return fallback;
   const v = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -10,8 +17,8 @@ export function cssVar(name, fallback) {
 
 export function themeColors() {
   return {
-    gate: cssVar("--gate", "#c45c26"),
-    nongate: cssVar("--nongate", "#2f6f9f"),
+    gate: cssVar("--gate", "#e39a6b"),
+    nongate: cssVar("--nongate", "#7aa6cc"),
     accent: cssVar("--accent", "#0f7c74"),
     ink: cssVar("--ink", "#1b2430"),
     muted: cssVar("--muted", "#5b6776"),
@@ -19,15 +26,71 @@ export function themeColors() {
     target: cssVar("--warn", "#b4540a"),
     surface: cssVar("--surface", "#ffffff"),
     unknown: "#9aa5b1",
-    depts: ["#2f6f9f", "#6aa84f", "#c45c26", "#b5651d", "#7b5ea7", "#0f8a8a", "#8a6d3b", "#c0587e", "#5c6675", "#3f7d6d", "#9a8f7c", "#88a0b5", "#b9b1a2"],
+    depts: ["#7aa6cc", "#8fbf7a", "#e39a6b", "#d4a06a", "#a894c4", "#5fadad", "#b89a6e", "#d488a0", "#8a939e", "#6fa892", "#b8b0a0", "#a8b8c8", "#c8c0b4"],
   };
 }
 
 export function axisColor(axis) {
   const c = themeColors();
-  if (axis === "門前型") return c.gate;
-  if (axis === "非門前型") return c.nongate;
+  if (axis === "隣の2院" || axis === "門前型") return c.gate;
+  if (axis === "それ以外" || axis === "非門前型") return c.nongate;
   return c.unknown;
+}
+
+function isHorizontalBar(option) {
+  const y = option.yAxis;
+  const one = Array.isArray(y) ? y[0] : y;
+  return one && one.type === "category";
+}
+
+function categoryCount(option, horizontal) {
+  const axis = horizontal ? option.yAxis : option.xAxis;
+  const one = Array.isArray(axis) ? axis[0] : axis;
+  const data = one && one.data;
+  return Array.isArray(data) ? data.length : 0;
+}
+
+function applySeriesDefaults(option) {
+  if (!option.series) return option;
+  const horizontal = isHorizontalBar(option);
+  const list = Array.isArray(option.series) ? option.series : [option.series];
+  const ink = themeColors().ink;
+  const series = list.map((s) => {
+    if (!s || typeof s !== "object") return s;
+    if (s.type === "bar") {
+      const base = horizontal ? BAR_H : BAR_V;
+      const next = { ...s };
+      if (next.barMaxWidth == null) next.barMaxWidth = base.barMaxWidth;
+      if (!horizontal && next.barCategoryGap == null && BAR_V.barCategoryGap) {
+        next.barCategoryGap = BAR_V.barCategoryGap;
+      }
+      if (next.label && next.label.show && next.label.color == null) {
+        next.label = { ...next.label, color: ink };
+      }
+      return next;
+    }
+    if (s.type === "line") {
+      const next = { ...s };
+      const ls = { ...LINE.lineStyle, ...(next.lineStyle || {}) };
+      if (next.lineStyle?.width == null) ls.width = LINE.lineStyle.width;
+      next.lineStyle = ls;
+      if (next.symbolSize == null) next.symbolSize = LINE.symbolSize;
+      return next;
+    }
+    return s;
+  });
+  const out = { ...option, series };
+  if (horizontal && !out.barCategoryGap) {
+    /* 横棒はカテゴリ軸側のギャップで揃える */
+  }
+  return out;
+}
+
+/** 横棒図の高さを件数に合わせてそろえる（U-7）。 */
+export function sizeHorizontalBar(el, count) {
+  if (!el || !count) return;
+  const h = count * BAR_H.rowPx + BAR_H.padPx;
+  el.style.height = `${Math.max(160, h)}px`;
 }
 
 function applyTheme(option) {
@@ -38,7 +101,11 @@ function applyTheme(option) {
     tooltip: { trigger: "axis", backgroundColor: c.surface, borderColor: c.line, textStyle: { color: c.ink } },
     legend: { top: 0, textStyle: { color: c.muted } },
   };
-  const out = { ...base, ...option, textStyle: { ...base.textStyle, ...(option.textStyle || {}) } };
+  let out = { ...base, ...option, textStyle: { ...base.textStyle, ...(option.textStyle || {}) } };
+  if (!isHorizontalBar(out) && out.barCategoryGap == null) {
+    out.barCategoryGap = BAR_V.barCategoryGap;
+  }
+  out = applySeriesDefaults(out);
   // 狭い画面でも目盛りの文字が重ならないよう、重なる目盛りは自動で間引く
   out.xAxis = withAxisDefaults(out.xAxis, c);
   out.yAxis = withAxisDefaults(out.yAxis, c);
@@ -75,6 +142,10 @@ export function getChart(el) {
 export function renderChart(el, option) {
   const chart = getChart(el);
   if (!chart) return null;
+  if (el && isHorizontalBar(option)) {
+    sizeHorizontalBar(el, categoryCount(option, true));
+    chart.resize();
+  }
   chart.setOption(applyTheme(option), true);
   return chart;
 }
@@ -140,6 +211,20 @@ export function eventMarks(events, months) {
   };
 }
 
+/** 選択期間の網掛け（月次図で表示窓が広いとき用）。 */
+export function periodMarkArea(from, to) {
+  if (!from || !to) return { data: [] };
+  return {
+    silent: true,
+    data: [
+      [
+        { xAxis: from, itemStyle: { color: "rgba(196, 71, 43, 0.10)" } },
+        { xAxis: to },
+      ],
+    ],
+  };
+}
+
 /** 図の下に「① 春ポスティング …」の一覧を出す（無ければ作る）。 */
 export function renderEventList(canvas, list) {
   if (!canvas || !canvas.parentNode) return;
@@ -157,6 +242,22 @@ export function renderEventList(canvas, list) {
   ul.innerHTML = list
     .map((e) => `<li><b>${e.no}</b>${esc(e.name)}（${esc(e.start)}${e.end && e.end !== e.start ? "〜" + esc(e.end) : "〜"}）</li>`)
     .join("");
+}
+
+/** KPI・図が一瞬ハイライトされ、変わったことが目に入るようにする（U-1）。 */
+export function flashResults() {
+  if (typeof document === "undefined") return;
+  const nodes = document.querySelectorAll(
+    "#explore-kpis .kpi, #main .kpi, #main .chart-canvas, #main .figure, #main [data-chart]"
+  );
+  nodes.forEach((n) => {
+    n.classList.remove("is-flash");
+    void n.offsetWidth;
+    n.classList.add("is-flash");
+  });
+  window.setTimeout(() => {
+    nodes.forEach((n) => n.classList.remove("is-flash"));
+  }, 600);
 }
 
 if (typeof window !== "undefined") {
