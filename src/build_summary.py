@@ -86,7 +86,7 @@ def summary_html(s: Dict[str, Dict[str, object]]) -> str:
     for i, a in enumerate(actions):
         what = escape(str(a.get("what", "")))
         href = escape(str(a.get("page") or ""))
-        link = f' <a href="{href}">くわしく</a>' if href else ""
+        link = f' <a class="todo-more" href="{href}">くわしく</a>' if href else ""
         action_items.append(
             f'<label class="todo-item"><input type="checkbox" data-todo="{i}"/> {what}{link}</label>'
         )
