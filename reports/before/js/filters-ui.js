@@ -115,20 +115,26 @@ function pageWantsPeriodBar() {
 }
 
 function ensurePeriodBar() {
-  if (!pageWantsPeriodBar()) return null;
-  let bar = document.getElementById("period-bar");
-  if (bar) return bar;
-  const main = document.getElementById("main");
-  if (!main) return null;
-  bar = document.createElement("div");
-  bar.id = "period-bar";
-  bar.className = "period-bar";
-  bar.setAttribute("aria-label", "表示期間");
-  const status = document.getElementById("explore-status");
-  const hero = main.querySelector(".hero");
-  if (status) main.insertBefore(bar, status);
-  else if (hero && hero.nextSibling) main.insertBefore(bar, hero.nextSibling);
-  else main.prepend(bar);
+  const existing = document.getElementById("period-bar");
+  if (!pageWantsPeriodBar()) {
+    if (existing) existing.hidden = true;
+    return null;
+  }
+  let bar = existing;
+  const host = document.getElementById("sb-period") || document.querySelector(".sb-period");
+  if (!host) return null;
+  if (bar && bar.parentElement !== host) {
+    bar.remove();
+    bar = null;
+  }
+  if (!bar) {
+    bar = document.createElement("div");
+    bar.id = "period-bar";
+    bar.className = "period-bar";
+    host.appendChild(bar);
+  }
+  bar.hidden = false;
+  bar.setAttribute("aria-label", "表示期間の設定");
   return bar;
 }
 
@@ -140,11 +146,8 @@ function ensureStatusBar() {
   bar = document.createElement("div");
   bar.id = "explore-status";
   bar.className = "explore-status";
-  const period = document.getElementById("period-bar");
   const hero = main.querySelector(".hero");
-  if (period && period.nextSibling) main.insertBefore(bar, period.nextSibling);
-  else if (period) period.after(bar);
-  else if (hero && hero.nextSibling) main.insertBefore(bar, hero.nextSibling);
+  if (hero && hero.nextSibling) main.insertBefore(bar, hero.nextSibling);
   else main.prepend(bar);
   return bar;
 }
@@ -160,11 +163,8 @@ function renderPeriodBar(dims) {
   if (!bar) return;
   const f = getFilters();
   const months = monthsOf(dims);
-  const label = formatPeriodLabel(f.from, f.to);
   bar.innerHTML = `
     <div class="period-bar-main">
-      <p class="period-bar-label">表示期間</p>
-      <p class="period-bar-current" id="period-bar-current">${escapeHtml(label)}</p>
       <div class="period-bar-row">
         <select data-role="from" aria-label="開始月">${optionList(months, f.from)}</select>
         <span class="period-bar-sep">〜</span>
@@ -178,6 +178,7 @@ function renderPeriodBar(dims) {
       <button type="button" data-preset="12">直近12か月</button>
       <button type="button" data-preset="all">全期間</button>
     </div>`;
+  markPeriodPreset(bar, dims);
   bar.querySelector('[data-role="from"]').addEventListener("change", (e) => {
     setFilters({ from: e.target.value });
     flashResults();
@@ -198,10 +199,23 @@ function renderPeriodBar(dims) {
   });
 }
 
+function markPeriodPreset(bar, dims) {
+  const f = getFilters();
+  const { min, max } = periodBounds(dims);
+  bar.querySelectorAll("[data-preset]").forEach((btn) => {
+    const p = btn.getAttribute("data-preset");
+    const target = p === "all" ? { from: min, to: max } : p === "1" ? { from: max, to: max } : lastN(dims, Number(p));
+    const on = f.from === target.from && f.to === target.to;
+    btn.classList.toggle("is-on", on);
+    btn.setAttribute("aria-pressed", on ? "true" : "false");
+  });
+}
+
 function syncPeriodBar(dims) {
   const bar = document.getElementById("period-bar");
-  if (!bar) return;
+  if (!bar || bar.hidden) return;
   const f = getFilters();
+  markPeriodPreset(bar, dims);
   const cur = bar.querySelector("#period-bar-current");
   if (cur) cur.textContent = formatPeriodLabel(f.from, f.to);
   const from = bar.querySelector('[data-role="from"]');
@@ -265,8 +279,15 @@ function fillRoot(dims, params) {
 
   const sbPeriod = document.querySelector(".sb-period");
   if (sbPeriod) {
-    sbPeriod.textContent = formatDataRangeLabel(dims);
-    sbPeriod.title = "このレポートに含まれるデータの全体期間";
+    const controls = sbPeriod.querySelector("#period-bar");
+    const fNow = getFilters();
+    const { max } = periodBounds(dims);
+    const shown = fNow.from && fNow.from === fNow.to && fNow.from === max
+      ? `直近1か月（${formatPeriodLabel(fNow.from, fNow.to)}）`
+      : formatPeriodLabel(fNow.from, fNow.to);
+    sbPeriod.innerHTML = `<span class="sb-period-label">表示期間</span><span class="sb-period-value" id="sb-period-value">${escapeHtml(shown)}</span>`;
+    if (controls) sbPeriod.appendChild(controls);
+    sbPeriod.title = "いま選んでいる表示期間";
   }
 
   root.innerHTML = "";
@@ -391,6 +412,13 @@ function syncForm(dims) {
   } else if (draft) {
     draft.from = f.from;
     draft.to = f.to;
+  }
+  const sbValue = document.getElementById("sb-period-value");
+  if (sbValue) {
+    const { max } = periodBounds(dims);
+    sbValue.textContent = f.from && f.from === f.to && f.from === max
+      ? `直近1か月（${formatPeriodLabel(f.from, f.to)}）`
+      : formatPeriodLabel(f.from, f.to);
   }
   syncPeriodBar(dims);
   if (assume) {

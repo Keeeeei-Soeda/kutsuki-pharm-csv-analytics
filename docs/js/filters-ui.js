@@ -27,6 +27,7 @@ export function formatSelectedPeriod(from, to, dims) {
   const fm = Number(from.slice(5, 7));
   const ty = Number(to.slice(0, 4));
   const tm = Number(to.slice(5, 7));
+  if (from === to && max && from === max) return `直近1か月（${ty}年${tm}月）`;
   if (n === 1 || from === to) return `${ty}年${tm}月`;
   if (n >= 12) {
     const fs = `${String(fy).slice(2)}/${fm}`;
@@ -130,10 +131,12 @@ function syncSidebarPeriod() {
     const selected = formatSelectedPeriod(f.from, f.to, dimsRef);
     title = `このページは全期間で集計。データ探索で選択中：${selected}`;
     if (host) {
+      const controls = host.querySelector("#period-bar");
       host.innerHTML =
         `<span class="sb-period-label">表示期間</span>` +
         `<span class="sb-period-value" id="sb-period-value">${escapeHtml(label)}</span>` +
         `<span class="sb-period-sub" style="display:block;font-size:11px;opacity:.75;margin-top:4px">データ探索で選択中：${escapeHtml(selected)}</span>`;
+      if (controls) host.appendChild(controls);
     }
   } else {
     label = formatSelectedPeriod(f.from, f.to, dimsRef);
@@ -141,9 +144,11 @@ function syncSidebarPeriod() {
     if (valueEl && !host?.querySelector(".sb-period-sub")) {
       valueEl.textContent = label;
     } else if (host) {
+      const controls = host.querySelector("#period-bar");
       host.innerHTML =
         `<span class="sb-period-label">表示期間</span>` +
         `<span class="sb-period-value" id="sb-period-value">${escapeHtml(label)}</span>`;
+      if (controls) host.appendChild(controls);
     }
   }
   if (host) host.title = title;
@@ -157,20 +162,26 @@ function pageWantsPeriodBar() {
 }
 
 function ensurePeriodBar() {
-  if (!pageWantsPeriodBar()) return null;
-  let bar = document.getElementById("period-bar");
-  if (bar) return bar;
-  const main = document.getElementById("main");
-  if (!main) return null;
-  bar = document.createElement("div");
-  bar.id = "period-bar";
-  bar.className = "period-bar";
-  bar.setAttribute("aria-label", "表示期間");
-  const status = document.getElementById("explore-status");
-  const hero = main.querySelector(".hero");
-  if (status) main.insertBefore(bar, status);
-  else if (hero && hero.nextSibling) main.insertBefore(bar, hero.nextSibling);
-  else main.prepend(bar);
+  const existing = document.getElementById("period-bar");
+  if (!pageWantsPeriodBar()) {
+    if (existing) existing.hidden = true;
+    return null;
+  }
+  let bar = existing;
+  const host = document.getElementById("sb-period") || document.querySelector(".sb-period");
+  if (!host) return null;
+  if (bar && bar.parentElement !== host) {
+    bar.remove();
+    bar = null;
+  }
+  if (!bar) {
+    bar = document.createElement("div");
+    bar.id = "period-bar";
+    bar.className = "period-bar";
+    host.appendChild(bar);
+  }
+  bar.hidden = false;
+  bar.setAttribute("aria-label", "表示期間の設定");
   return bar;
 }
 
@@ -182,11 +193,8 @@ function ensureStatusBar() {
   bar = document.createElement("div");
   bar.id = "explore-status";
   bar.className = "explore-status";
-  const period = document.getElementById("period-bar");
   const hero = main.querySelector(".hero");
-  if (period && period.nextSibling) main.insertBefore(bar, period.nextSibling);
-  else if (period) period.after(bar);
-  else if (hero && hero.nextSibling) main.insertBefore(bar, hero.nextSibling);
+  if (hero && hero.nextSibling) main.insertBefore(bar, hero.nextSibling);
   else main.prepend(bar);
   return bar;
 }
@@ -202,11 +210,8 @@ function renderPeriodBar(dims) {
   if (!bar) return;
   const f = getFilters();
   const months = monthsOf(dims);
-  const label = formatPeriodLabel(f.from, f.to);
   bar.innerHTML = `
     <div class="period-bar-main">
-      <p class="period-bar-label">表示期間</p>
-      <p class="period-bar-current" id="period-bar-current">${escapeHtml(label)}</p>
       <div class="period-bar-row">
         <select data-role="from" aria-label="開始月">${optionList(months, f.from)}</select>
         <span class="period-bar-sep">〜</span>
@@ -220,6 +225,7 @@ function renderPeriodBar(dims) {
       <button type="button" data-preset="12">直近12か月</button>
       <button type="button" data-preset="all">全期間</button>
     </div>`;
+  markPeriodPreset(bar, dims);
   bar.querySelector('[data-role="from"]').addEventListener("change", (e) => {
     setFilters({ from: e.target.value });
     flashResults();
@@ -240,10 +246,23 @@ function renderPeriodBar(dims) {
   });
 }
 
+function markPeriodPreset(bar, dims) {
+  const f = getFilters();
+  const { min, max } = periodBounds(dims);
+  bar.querySelectorAll("[data-preset]").forEach((btn) => {
+    const p = btn.getAttribute("data-preset");
+    const target = p === "all" ? { from: min, to: max } : p === "1" ? { from: max, to: max } : lastN(dims, Number(p));
+    const on = f.from === target.from && f.to === target.to;
+    btn.classList.toggle("is-on", on);
+    btn.setAttribute("aria-pressed", on ? "true" : "false");
+  });
+}
+
 function syncPeriodBar(dims) {
   const bar = document.getElementById("period-bar");
-  if (!bar) return;
+  if (!bar || bar.hidden) return;
   const f = getFilters();
+  markPeriodPreset(bar, dims);
   const cur = bar.querySelector("#period-bar-current");
   if (cur) cur.textContent = formatPeriodLabel(f.from, f.to);
   const from = bar.querySelector('[data-role="from"]');
