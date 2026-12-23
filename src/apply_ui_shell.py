@@ -32,6 +32,7 @@ PAGE_KEYS: Dict[str, str] = {
     "pathways.html": "pathways",
     "map.html": "map",
     "explore.html": "explore",
+    "cyo.html": "cyo",
 }
 
 # 修正後 → 修正前の順で適用（どちらも独立）

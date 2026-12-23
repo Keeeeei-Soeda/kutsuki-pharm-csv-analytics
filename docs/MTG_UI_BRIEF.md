@@ -3,7 +3,7 @@
 対象リポジトリ: `kutsuki-pharm-csv-analytics`（最新コミット `11d386b` 時点の構成で記述）
 置き場所の推奨: `docs/MTG_UI_BRIEF.md`
 
-> **CYO:** 解析・変換は別リポジトリ `cyo-reader` で行う。本ダッシュボードは変換済み CSV（`data/raw/cyo_dispensing.csv`）を `src/io.py` で読むだけ（画面への追加は照合率を見て別途）。
+> **CYO:** 解析・変換は別リポジトリ `cyo-reader` で行う。本ダッシュボードは変換済み CSV（`data/raw/cyo_dispensing.csv`）を読み、集計だけを `src/build_cyo.py` で `docs/cyo.html` に出す。患者キーや個人明細は画面に出さない。
 
 ---
 

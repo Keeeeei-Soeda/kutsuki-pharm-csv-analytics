@@ -69,6 +69,17 @@ FILE_SPECS: Dict[str, dict] = {
     # cyo-reader 変換後CSV（人が data/raw/cyo_dispensing.csv に置く。無くても既存処理は止まらない）
     "cyo_dispensing": {
         "parse_dates": ["処方年月日", "調剤年月日"],
+        "dtype": {
+            "患者キー": str,
+            "性別": str,
+            "生年月": str,
+            "調剤年月": str,
+            "処方元コード": str,
+            "処方番号": str,
+            "剤形コード": str,
+            "用法コード": str,
+            "医薬品コード": str,
+        },
         "optional": True,
     },
 }
@@ -118,6 +129,7 @@ def read_csv(
         path,
         encoding="utf-8-sig",
         parse_dates=parse_dates if parse_dates else None,
+        dtype=spec.get("dtype"),
         low_memory=False,
     )
     if apply_age_fix and "年齢階級" in df.columns:

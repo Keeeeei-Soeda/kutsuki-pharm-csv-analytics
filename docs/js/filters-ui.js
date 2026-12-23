@@ -529,7 +529,10 @@ function renderStatus(dims) {
   const mode = document.body.getAttribute("data-period");
   const mapPage = document.querySelector("[data-map]");
   let note = "";
-  if (mode === "full" || mapPage) {
+  const cyoPage = /(?:^|\/)cyo\.html$/.test(location.pathname);
+  if (cyoPage) {
+    note = `<p class="explore-model-note">このページは CYO に含まれる調剤をすべて集計しています。左の絞り込みは反映されません。</p>`;
+  } else if (mode === "full" || mapPage) {
     note = mapPage
       ? `<p class="explore-model-note">このページは全期間で集計しています。円の大きさは全期間の処方箋枚数です。クリニック・診療科の指定は地図の強調に反映されます。</p>`
       : `<p class="explore-model-note">このページは全期間（2024年9月〜2026年7月）で集計しています。期間の絞り込みは<a href="explore.html">データ探索</a>・処方箋の流れで使えます。</p>`;

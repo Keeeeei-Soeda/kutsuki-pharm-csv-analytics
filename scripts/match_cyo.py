@@ -7,9 +7,7 @@
 
 from __future__ import annotations
 
-import re
 import sys
-import unicodedata
 from pathlib import Path
 
 import pandas as pd
@@ -17,17 +15,8 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
+from src.cyo_match import day_key as _day_key, normalize_clinic_name, same_clinic  # noqa: E402
 from src.io import REPORTS_DIR, ensure_dirs, read_csv  # noqa: E402
-
-
-def normalize_clinic_name(s: object) -> str:
-    """半角カナ・全角スペースなどを正規化して比較用にする。"""
-    if s is None or (isinstance(s, float) and pd.isna(s)):
-        return ""
-    t = unicodedata.normalize("NFKC", str(s))
-    t = t.replace(" ", "").replace("\u3000", "")
-    t = re.sub(r"[（(].*?[）)]", "", t)
-    return t.strip()
 
 
 def _rate(n: int, d: int) -> str:
@@ -84,30 +73,19 @@ def main() -> int:
         id_match = int(cyo_u["患者キー"].astype(str).isin(vt_ids).sum())
 
     # 同じ日・同じ処方元（名の正規化 or コード）
-    vt_pairs = set(
-        zip(
-            vt["_day"].astype(str),
-            vt["_clinic_norm"].astype(str),
-            vt["クリニックID"].astype(str) if "クリニックID" in vt.columns else [""] * len(vt),
-        )
-    )
+    vt_by_day: dict = {}
+    clinic_ids = vt["クリニックID"].astype(str) if "クリニックID" in vt.columns else [""] * len(vt)
+    for vd, vn, vc in zip(vt["_day"], vt["_clinic_norm"], clinic_ids):
+        vt_by_day.setdefault(_day_key(vd), set()).add((str(vn), str(vc)))
     day_clinic = 0
     for _, row in cyo_u.iterrows():
-        day = str(row.get("_day"))
+        day = _day_key(row.get("_day"))
         name = str(row.get("_clinic_norm") or "")
         code = str(row.get("処方元コード") or "")
-        hit = False
-        for vd, vn, vc in vt_pairs:
-            if vd != day:
-                continue
-            if name and vn and name == vn:
-                hit = True
+        for vn, vc in vt_by_day.get(day, ()):
+            if same_clinic(name, vn) or (code and vc and code == vc):
+                day_clinic += 1
                 break
-            if code and vc and code == vc:
-                hit = True
-                break
-        if hit:
-            day_clinic += 1
 
     unmatched = n - day_clinic
 
@@ -122,14 +100,15 @@ def main() -> int:
         f"| 種別 | 件数 | 割合（CYOキー母数） |",
         f"|---|---:|---:|",
         f"| 患者ID（患者キー＝患者IDの文字列一致） | {id_match:,} | {_rate(id_match, n)} |",
-        f"| 同じ日・同じ処方元（名正規化またはコード） | {day_clinic:,} | {_rate(day_clinic, n)} |",
+        f"| 同じ日・同じ処方元（名正規化・包含またはコード） | {day_clinic:,} | {_rate(day_clinic, n)} |",
         f"| 日・処方元で一致しない | {unmatched:,} | {_rate(unmatched, n)} |",
         "",
         "## 注意",
         "",
         "- 「調剤録番号又は患者ID」と DataBank `患者ID` が同じ体系かは**サンプルで確認してから**確定する。",
         "- 現状の患者キーは HMAC 後の値のため、生の患者IDとの一致率は参考値。",
-        "- 医療機関名は NFKC・空白除去・括弧書き除去で正規化して比較している。",
+        "- 医療機関名は NFKC・空白除去・括弧書き除去・法人格の接頭辞除去で正規化して比較している。",
+        "- 日付は年月日だけを比べている。",
         "",
     ]
     out = REPORTS_DIR / "cyo_match.md"

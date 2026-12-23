@@ -385,6 +385,7 @@ class HtmlReport:
         nav_key: Optional[str] = None,
         page_kind: Optional[str] = None,
         period_mode: Optional[str] = None,
+        data_chip: Optional[str] = None,
     ):
         self.title = title
         self.subtitle = subtitle
@@ -396,6 +397,7 @@ class HtmlReport:
         self.page_kind = page_kind
         # linked=期間バー連動 / full=全期間（期間バーなし）
         self.period_mode = period_mode
+        self.data_chip = "データ：2026-07-31まで" if data_chip is None else data_chip
         self.kpis: List[dict] = []
         self._takeaway_html = ""
         self.toc: List[tuple] = []
@@ -625,7 +627,8 @@ class HtmlReport:
             chips.append(f'<span class="chip">{_esc(self.pharmacy)}</span>')
         if self.period:
             chips.append(f'<span class="chip">{_esc(self.period)}</span>')
-        chips.append('<span class="chip">データ：2026-07-31まで</span>')
+        if self.data_chip:
+            chips.append(f'<span class="chip">{_esc(self.data_chip)}</span>')
 
         nav_key = self.nav_key or key_for_phase(self.active_phase)
         headline = headline_for(nav_key) or self.title

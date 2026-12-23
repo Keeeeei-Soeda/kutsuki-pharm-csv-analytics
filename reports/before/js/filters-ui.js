@@ -491,7 +491,11 @@ function renderStatus(dims) {
   const hasFigure = document.querySelector("#main .figure, #main #map, #main iframe");
   const interactive = document.querySelector("[data-chart], [data-explore]");
   let note = "";
-  if (mapPage) {
+  const cyoPage = /(?:^|\/)cyo\.html$/.test(location.pathname);
+  if (cyoPage) {
+    note =
+      `<p class="explore-model-note">このページは CYO に含まれる調剤をすべて集計しています。左の絞り込みは反映されません。</p>`;
+  } else if (mapPage) {
     note =
       `<p class="explore-model-note">クリニック・診療科の指定は地図に反映されます。円の大きさは全期間の処方箋枚数です。</p>`;
   } else if (hasFigure && !interactive) {

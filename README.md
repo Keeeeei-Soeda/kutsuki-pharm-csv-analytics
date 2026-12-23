@@ -23,6 +23,7 @@
 - [Phase 6](https://keeeeei-soeda.github.io/kutsuki-pharm-csv-analytics/phase6_integrated.html)
 - [来院経路](https://keeeeei-soeda.github.io/kutsuki-pharm-csv-analytics/pathways.html)
 - [商圏マップ](https://keeeeei-soeda.github.io/kutsuki-pharm-csv-analytics/map.html)
+- [処方の中身](https://keeeeei-soeda.github.io/kutsuki-pharm-csv-analytics/cyo.html)
 - [CYO閲覧](https://keeeeei-soeda.github.io/cyo-reader/docs/)
 
 学術版は**再生成しない凍結スナップショット**。取り直すときは
@@ -66,6 +67,7 @@ cp reports/figures/* docs/figures/
 # 探索層の集計JSONと対話ページ（apply_ui_shell の前）
 python3 -m src.export_explore_data
 python3 -m src.build_explore
+python3 -m src.build_cyo
 # トップページの経営サマリー（各ページが data/processed/page_summaries/ に出した値を読む）
 python3 -m src.build_summary
 # UIシェル（サイドバー）を全ページへ適用（学術版への導線はサイドバー下部のリンク）
