@@ -45,3 +45,8 @@ agent-tools/
 *.CYO
 *.cyo
 data/private/
+
+# 拡張子を変えた実CYO（RECEIPTY.CYO (1).txt など）
+*RECEIPTY*
+*.CYO*
+*.cyo*

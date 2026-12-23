@@ -24,6 +24,15 @@ HERO_TEXT = (
 )
 
 MAP_CARD_TEXT = "患者の住まい・クリニック・競合薬局を地図に重ねて見られます。"
+CYO_VIEWER_URL = "https://keeeeei-soeda.github.io/cyo-reader/docs/"
+CYO_CARD = (
+    '\n\n      <article class="card">\n'
+    '        <p class="card-kicker">追加分析 · CYO閲覧</p>\n'
+    "        <h2>CYO閲覧</h2>\n"
+    "        <p>調剤レセプト電算ファイル（CYO）を、このブラウザの中だけで読み取れます。</p>\n"
+    f'        <a class="btn secondary" href="{CYO_VIEWER_URL}">CYO閲覧を開く</a>\n'
+    "      </article>"
+)
 
 CARD_SUMMARY_KEYS = {
     "phase1_flow.html": "p1",
@@ -157,7 +166,14 @@ def _rewrite_cards(text: str, s: Dict[str, Dict[str, object]]) -> str:
                 card = _CARD_H2_RE.sub(lambda t: f"{t.group(1)}{escape(page['headline'])}{t.group(2)}", card, count=1)
         return card
 
-    return _CARD_RE.sub(one, text)
+    text = _CARD_RE.sub(one, text)
+    if CYO_VIEWER_URL not in text:
+        map_card = re.compile(
+            r'(<article class="card">\s*<p class="card-kicker">追加分析 · 商圏マップ</p>.*?</article>)',
+            re.DOTALL,
+        )
+        text = map_card.sub(lambda m: m.group(1) + CYO_CARD, text, count=1)
+    return text
 
 
 def _rewrite_hero_and_notes(text: str) -> str:

@@ -5,3 +5,8 @@ data/private/
 data/raw/
 data/raw_before/
 .env
+
+# 拡張子を変えた実CYO
+**/*RECEIPTY*
+**/*.CYO*
+**/*.cyo*

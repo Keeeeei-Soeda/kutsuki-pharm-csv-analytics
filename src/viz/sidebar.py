@@ -86,6 +86,9 @@ NAV_PAGES: List[dict] = [
     {"key": "map", "href": "map.html", "title": "商圏マップ",
      "desc": "患者の住まい・クリニック・競合薬局", "group": "extra", "blocked": False,
      "icon": '<path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14"/>'},
+    {"key": "cyo", "href": "https://keeeeei-soeda.github.io/cyo-reader/docs/", "title": "CYO閲覧",
+     "desc": "調剤レセプト電算ファイルを読み取る", "group": "extra", "blocked": False,
+     "icon": '<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/><path d="M10 13h6M10 17h6"/>'},
 ]
 
 _PHASE_TO_KEY = {1: "p1", 2: "p2", 3: "p3", 4: "p4", 5: "p5", 6: "p6"}

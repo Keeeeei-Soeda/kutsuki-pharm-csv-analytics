@@ -23,6 +23,7 @@
 - [Phase 6](https://keeeeei-soeda.github.io/kutsuki-pharm-csv-analytics/phase6_integrated.html)
 - [来院経路](https://keeeeei-soeda.github.io/kutsuki-pharm-csv-analytics/pathways.html)
 - [商圏マップ](https://keeeeei-soeda.github.io/kutsuki-pharm-csv-analytics/map.html)
+- [CYO閲覧](https://keeeeei-soeda.github.io/cyo-reader/docs/)
 
 学術版は**再生成しない凍結スナップショット**。取り直すときは
 `python3 -m src.snapshot_academic <git-ref>`。
